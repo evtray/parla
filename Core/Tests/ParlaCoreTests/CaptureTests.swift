@@ -42,3 +42,8 @@ import Foundation
     #expect(text.contains("|---|"))       // trae un ejemplo con tabla
     #expect(text.contains("\n- "))        // y uno con lista
 }
+
+@Test func elPromptDeCapturaPideCadaParrafoEnUnaLinea() {
+    // Si no, el modelo copia los saltos de línea visuales de una columna estrecha.
+    #expect(CaptureSystemPrompt.text.contains("en una sola línea"))
+}

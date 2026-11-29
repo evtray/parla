@@ -10,11 +10,11 @@ struct LastPhraseView: View {
                 Text("Última frase")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text(card.englishText)
+                Text(card.plainEnglishText)
                     .font(Theme.english(.body))
                     .lineLimit(2)
-                if !card.otherText.isEmpty {
-                    Text(card.otherText)
+                if !card.plainOtherText.isEmpty {
+                    Text(card.plainOtherText)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)

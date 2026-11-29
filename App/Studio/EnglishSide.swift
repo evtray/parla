@@ -34,8 +34,12 @@ extension StoredCard {
     var otherText: String { englishSide == .source ? result : source }
 
     /// Los textos sin el Markdown de una captura, para la fila del historial.
-    var plainSource: String { CardMarkdown.plainText(source) }
-    var plainResult: String { CardMarkdown.plainText(result) }
+    /// Solo las capturas traen Markdown: el guion de diálogo de un subtítulo o
+    /// un asterisco dicho en voz alta se quedan como están.
+    var plainSource: String { origin == "screen" ? CardMarkdown.plainText(source) : source }
+    var plainResult: String { origin == "screen" ? CardMarkdown.plainText(result) : result }
+    var plainEnglishText: String { englishSide == .source ? plainSource : plainResult }
+    var plainOtherText: String { englishSide == .source ? plainResult : plainSource }
 
     /// La búsqueda del historial: sobre el texto que se ve, no sobre los símbolos.
     func matches(search: String) -> Bool {

@@ -76,7 +76,8 @@ public enum CaptureSystemPrompt {
 
     source y target conservan la estructura del original en Markdown:
 
-    - Párrafos separados por una línea en blanco.
+    - Párrafos separados por una línea en blanco. Un párrafo, un título o un
+      ítem va en una sola línea aunque en la captura ocupe varias.
     - Títulos con "# " o "## ".
     - Listas con "- " o "1. ", y dos espacios de sangría por cada nivel anidado.
     - Tablas con tuberías: una fila de cabecera, la fila separadora "|---|---|"

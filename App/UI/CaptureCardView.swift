@@ -56,7 +56,7 @@ struct CaptureCardView: View {
 
             let resultBlocks = CardMarkdown.parse(card.result)
             if CardMarkdown.isPlain(resultBlocks) {
-                Text(card.result)
+                Text(MarkdownBlocks.attributed(card.result))
                     .font(.title3.weight(.semibold))
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)

@@ -61,13 +61,14 @@ struct MarkdownBlocks: View {
         }
     }
 
-    private func inline(_ text: String) -> Text {
+    private func inline(_ text: String) -> Text { Text(Self.attributed(text)) }
+
+    /// El Markdown inline de una línea (negrita, cursiva, enlaces) ya resuelto.
+    /// Si no se puede leer, el texto tal cual.
+    static func attributed(_ text: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        if let attributed = try? AttributedString(markdown: text, options: options) {
-            return Text(attributed)
-        }
-        return Text(text)
+        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
 }
 

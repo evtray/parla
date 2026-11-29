@@ -70,3 +70,25 @@ private func capture(_ kind: CaptureKind) -> CaptureCard {
     #expect(stored.plainSource == "Billed annually")
     #expect(!stored.matches(search: "monthly"))
 }
+
+@Test func soloLasCapturasPierdenElMarkdown() {
+    // Un guion de diálogo en un subtítulo o un asterisco en la voz no son Markdown.
+    let subtitle = card(origin: "system", source: "- What? - Nothing.", result: "- ¿Qué? - Nada.")
+    #expect(subtitle.plainSource == "- What? - Nothing.")
+    #expect(subtitle.matches(search: "- What?"))
+    let voice = card(origin: "voice", source: "2*3*4", result: "2*3*4 is _big_")
+    #expect(voice.plainResult == "2*3*4 is _big_")
+}
+
+@Test func laUltimaFraseDeUnaTablaNoMuestraTuberias() {
+    let table = card(origin: "screen", kind: "understand",
+                     source: "| Plan | Price |\n|---|---|\n| Pro | $10 |",
+                     result: "| Plan | Precio |\n|---|---|\n| Pro | 10 $ |")
+    #expect(table.plainEnglishText == "Plan, Price\nPro, $10")
+    #expect(table.plainOtherText == "Plan, Precio\nPro, 10 $")
+}
+
+@Test func unParrafoConNegritaSePintaSinAsteriscos() {
+    let attributed = MarkdownBlocks.attributed("The **Pro** plan")
+    #expect(String(attributed.characters) == "The Pro plan")
+}
