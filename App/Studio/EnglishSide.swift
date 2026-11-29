@@ -32,6 +32,16 @@ extension StoredCard {
 
     /// El otro lado: el español, o el borrador en una corrección.
     var otherText: String { englishSide == .source ? result : source }
+
+    /// Los textos sin el Markdown de una captura, para la fila del historial.
+    var plainSource: String { CardMarkdown.plainText(source) }
+    var plainResult: String { CardMarkdown.plainText(result) }
+
+    /// La búsqueda del historial: sobre el texto que se ve, no sobre los símbolos.
+    func matches(search: String) -> Bool {
+        plainSource.localizedStandardContains(search)
+            || plainResult.localizedStandardContains(search)
+    }
 }
 
 /// El icono y el nombre de cada origen en el historial. Sustituyen al emoji.
@@ -58,4 +68,7 @@ extension CaptureCard {
     var englishText: String {
         EnglishSide(origin: "screen", kind: kind.rawValue) == .source ? source : result
     }
+
+    /// Lo que se manda a la voz: sin tuberías, almohadillas ni viñetas.
+    var spokenText: String { CardMarkdown.plainText(englishText) }
 }

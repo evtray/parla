@@ -54,3 +54,19 @@ private func capture(_ kind: CaptureKind) -> CaptureCard {
     // En una corrección se oye la versión corregida, no el borrador.
     #expect(capture(.correct).englishText == "resultado")
 }
+
+@Test func escucharUnaTablaNoLeeLosSimbolos() {
+    let capture = CaptureCard(kind: .understand,
+                              source: "| Plan | Price |\n|---|---|\n| Pro | $10 |",
+                              result: "| Plan | Precio |\n|---|---|\n| Pro | 10 $ |",
+                              why: [], vocab: [])
+    #expect(capture.spokenText == "Plan, Price\nPro, $10")
+}
+
+@Test func laBusquedaEncuentraTextoConFormato() {
+    let stored = card(origin: "screen", kind: "understand",
+                      source: "- **Billed** annually", result: "- Facturado al año")
+    #expect(stored.matches(search: "billed annually"))
+    #expect(stored.plainSource == "Billed annually")
+    #expect(!stored.matches(search: "monthly"))
+}

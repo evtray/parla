@@ -17,10 +17,10 @@ struct HistoryRow: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-                Text(card.source)
+                Text(card.plainSource)
                     .font(side.sourceIsEnglish ? Theme.english(.body) : .callout)
                     .foregroundStyle(.secondary)
-                Text(card.result.isEmpty ? "(sin traducción)" : card.result)
+                Text(card.result.isEmpty ? "(sin traducción)" : card.plainResult)
                     .font(side.resultIsEnglish ? Theme.english(.title3) : .headline)
 
                 ForEach(Array(card.why.enumerated()), id: \.offset) { _, line in

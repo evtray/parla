@@ -623,7 +623,7 @@ final class AppState {
     /// «Escuchar»: lee el inglés de la tarjeta con una voz del Mac, sin red.
     /// Pulsarlo otra vez empieza de nuevo en lugar de encolar.
     func hear(_ card: CaptureCard) {
-        let text = card.englishText
+        let text = card.spokenText
         guard !text.isEmpty else { return }
         let language = Speaker.language(of: text)
         captureSpeaker?.stop()

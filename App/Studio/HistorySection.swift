@@ -16,10 +16,7 @@ struct HistorySection: View {
             filter.includes(origin: $0.origin, isFavorite: $0.isFavorite, favoritesOnly: favoritesOnly)
         }
         guard !search.isEmpty else { return visible }
-        return visible.filter {
-            $0.source.localizedStandardContains(search)
-                || $0.result.localizedStandardContains(search)
-        }
+        return visible.filter { $0.matches(search: search) }
     }
 
     var body: some View {
