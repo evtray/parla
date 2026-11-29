@@ -52,18 +52,17 @@ struct CaptureCardView: View {
                 .accessibilityLabel("Escuchar el inglés")
             }
 
-            Text("«\(card.source)»")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(sourceExpanded ? nil : 3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture { sourceExpanded.toggle() }
+            source(card.source)
 
-            Text(card.result)
-                .font(.title3.weight(.semibold))
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+            let resultBlocks = CardMarkdown.parse(card.result)
+            if CardMarkdown.isPlain(resultBlocks) {
+                Text(card.result)
+                    .font(.title3.weight(.semibold))
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                MarkdownBlocks(blocks: resultBlocks, font: .body)
+            }
 
             if card.kind == .correct && card.why.isEmpty {
                 Label("Nada que corregir", systemImage: "checkmark.circle.fill")
@@ -86,6 +85,26 @@ struct CaptureCardView: View {
             .font(.caption)
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
+    }
+
+    /// El original, en gris. Plegado son tres líneas de texto sin símbolos;
+    /// desplegado, con la estructura de la captura.
+    @ViewBuilder
+    private func source(_ text: String) -> some View {
+        let blocks = CardMarkdown.parse(text)
+        Group {
+            if sourceExpanded && !CardMarkdown.isPlain(blocks) {
+                MarkdownBlocks(blocks: blocks, font: .caption)
+            } else {
+                Text("«\(CardMarkdown.plainText(text))»")
+                    .font(.caption)
+                    .lineLimit(sourceExpanded ? nil : 3)
+            }
+        }
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture { sourceExpanded.toggle() }
     }
 
     private func failed(_ error: ExplainerError) -> some View {
