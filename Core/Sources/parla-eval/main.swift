@@ -55,6 +55,19 @@ final class RecordingStreamer: HTTPStreamer, @unchecked Sendable {
     }
 }
 
+/// La forma de un texto de tarjeta, bloque a bloque: la traducción tiene que
+/// tener la misma que el original.
+private func outline(_ text: String) -> [String] {
+    CardMarkdown.parse(text).map { block in
+        switch block {
+        case .paragraph: "p"
+        case .heading(let level, _): "h\(level)"
+        case .listItem(_, _, let depth, _): "li\(depth)"
+        case .table(let header, let rows): "table \(header.count)x\(rows.count)"
+        }
+    }
+}
+
 /// La evaluación de capturas de siempre: manda cada imagen a la API.
 func evalCaptures(in path: String) async throws {
     guard let apiKey = ProcessInfo.processInfo.environment["PARLA_API_KEY"], !apiKey.isEmpty else {
@@ -101,10 +114,14 @@ func evalCaptures(in path: String) async throws {
             // Elegir bien el caso no basta: fuera de skip, una tarjeta sin
             // resultado no le sirve a nadie.
             let emptyResult = card.kind != .skip && card.result.isEmpty
-            let ok = card.kind == expected && !emptyResult
+            // Y la traducción no puede perder ni inventar estructura.
+            let shapes = (outline(card.source), outline(card.result))
+            let sameShape = card.kind == .skip || shapes.0 == shapes.1
+            let ok = card.kind == expected && !emptyResult && sameShape
             if ok { hits += 1 }
             print("\(ok ? "✓" : "✗") \(name): esperado \(expected?.rawValue ?? "?"), "
-                  + "eligió \(card.kind.rawValue)\(emptyResult ? " — result vacío" : "")")
+                  + "eligió \(card.kind.rawValue)\(emptyResult ? " — result vacío" : "")"
+                  + (sameShape ? "" : " — estructura distinta: \(shapes.0) ≠ \(shapes.1)"))
             print("   source: \(card.source)")
             print("   result: \(card.result)")
             for line in card.why { print("   • \(line)") }

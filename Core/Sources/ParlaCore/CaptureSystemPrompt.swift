@@ -72,6 +72,23 @@ public enum CaptureSystemPrompt {
         significado breve en español. Si no hay ninguno, lista vacía.
     11. En skip, source y target van vacíos y las listas también.
 
+    ESTRUCTURA
+
+    source y target conservan la estructura del original en Markdown:
+
+    - Párrafos separados por una línea en blanco.
+    - Títulos con "# " o "## ".
+    - Listas con "- " o "1. ", y dos espacios de sangría por cada nivel anidado.
+    - Tablas con tuberías: una fila de cabecera, la fila separadora "|---|---|"
+      y una fila por cada fila del original. Un "|" dentro de una celda se
+      escribe "\\|".
+
+    Si el original es una frase o un solo párrafo, va sin Markdown. target
+    tiene la misma estructura que source: los mismos títulos, ítems, filas y
+    columnas, cada uno traducido o corregido, en el mismo orden. No añadas
+    negritas ni títulos que el original no tenga. why y vocab van siempre en
+    texto plano.
+
     EJEMPLOS
 
     Cada ejemplo describe lo que se ve en la captura y la tarjeta esperada.
@@ -164,6 +181,42 @@ public enum CaptureSystemPrompt {
       - "Once the dust settles" es "cuando pase el revuelo". "Once" aquí es
         "en cuanto", no "una vez".
     vocab: circle back = retomar un tema | once = en cuanto
+
+    Captura: una página de ayuda con un título y una lista numerada de pasos.
+    kind: understand
+    source:
+    ## Reset your password
+
+    1. Open Settings and click Account.
+    2. Click "Forgot password" and fill out the form.
+    3. Check your inbox and follow the link.
+    target:
+    ## Restablece tu contraseña
+
+    1. Abre Ajustes y haz clic en Cuenta.
+    2. Haz clic en "Olvidé mi contraseña" y rellena el formulario.
+    3. Revisa tu bandeja de entrada y sigue el enlace.
+    why:
+      - "Fill out" un formulario es rellenarlo entero; "fill in" se usa más
+        para un hueco o un campo suelto.
+    vocab: fill out = rellenar | inbox = bandeja de entrada
+
+    Captura: una tabla de precios con tres columnas y dos filas.
+    kind: understand
+    source:
+    | Plan | Price | Billing |
+    |---|---|---|
+    | Starter | $9/mo | Billed monthly |
+    | Team | $49/mo | Billed annually |
+    target:
+    | Plan | Precio | Facturación |
+    |---|---|---|
+    | Starter | 9 $/mes | Se cobra cada mes |
+    | Team | 49 $/mes | Se cobra una vez al año |
+    why:
+      - "Billed annually" no es "facturado anualmente" a secas: el precio se
+        muestra por mes, pero se cobra el año entero de una vez.
+    vocab: billed annually = cobrado una vez al año | /mo = al mes
 
     Captura: un gráfico de barras sin etiquetas.
     kind: skip, source y target vacíos, listas vacías.

@@ -35,3 +35,10 @@ import Foundation
         #expect(CaptureSystemPrompt.text.contains(kind.rawValue))
     }
 }
+
+@Test func elPromptDeCapturaPideConservarLaEstructura() {
+    let text = CaptureSystemPrompt.text
+    #expect(text.contains("ESTRUCTURA"))
+    #expect(text.contains("|---|"))       // trae un ejemplo con tabla
+    #expect(text.contains("\n- "))        // y uno con lista
+}
