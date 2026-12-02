@@ -11,6 +11,15 @@ struct PanelView: View {
     }
 
     var body: some View {
+        PanelChrome(title: "Parla",
+                    onClose: { state.hidePanel() },
+                    closeDisabledReason: state.panelCanClose
+                        ? nil : "Apaga la escucha para cerrar el panel",
+                    status: { if state.isListening { ListeningBadge() } },
+                    content: { scroll })
+    }
+
+    private var scroll: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if let progress = state.downloadProgress {
@@ -68,13 +77,6 @@ struct PanelView: View {
                     } else {
                         CardView(presentation: card) { state.retry(card) }
                     }
-                }
-
-                if state.panelCanClose {
-                    Button("Cerrar el panel") { state.hidePanel() }
-                        .buttonStyle(.link)
-                        .font(.caption)
-                        .padding(.top, 2)
                 }
             }
             .padding(12)

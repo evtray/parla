@@ -15,6 +15,15 @@ struct LivePanelView: View {
     }
 
     var body: some View {
+        // La cruz solo esconde el panel: la lectura sigue y se vuelve a abrir
+        // desde el menú. Para acabarla está «Terminar».
+        PanelChrome(title: "Lectura en vivo",
+                    onClose: { controller.hidePanel() },
+                    content: { panelContent })
+            .frame(minWidth: 380, minHeight: 260)
+    }
+
+    private var panelContent: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Picker("", selection: rhythm) {
@@ -73,8 +82,7 @@ struct LivePanelView: View {
             }
         }
         .padding(14)
-        .frame(minWidth: 380, minHeight: 260, alignment: .topLeading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 

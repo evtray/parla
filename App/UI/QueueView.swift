@@ -59,7 +59,7 @@ struct QueueView: View {
             .controlSize(.small)
         }
         .padding(14)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .panelCard()
     }
 }
 

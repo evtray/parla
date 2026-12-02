@@ -31,7 +31,7 @@ struct CaptureCardView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .panelCard()
     }
 
     private func header(_ text: String) -> some View {

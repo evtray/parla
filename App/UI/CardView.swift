@@ -21,7 +21,7 @@ struct CardView: View {
             }
         }
         .padding(14)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .panelCard()
     }
 
     private func ready(_ card: Card) -> some View {

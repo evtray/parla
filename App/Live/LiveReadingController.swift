@@ -79,6 +79,12 @@ final class LiveReadingController {
         panel?.orderFrontRegardless()
     }
 
+    /// La cruz del panel: lo esconde sin parar la lectura.
+    func hidePanel() {
+        panel?.orderOut(nil)
+        panel = nil
+    }
+
     // MARK: - Sesión
 
     func start(_ setup: LiveSetup) {
