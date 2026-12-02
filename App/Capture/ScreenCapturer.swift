@@ -25,10 +25,40 @@ struct ScreenCapturer: Sendable {
         select: { await SelectionOverlay.selectRegion() },
         grab: { rect in
             let primaryHeight = await MainActor.run { NSScreen.screens.first?.frame.height ?? 0 }
-            let image = try await SCScreenshotManager.captureImage(
-                in: displaySpace(rect, primaryHeight: primaryHeight))
+            let region = displaySpace(rect, primaryHeight: primaryHeight)
+            let content = try await SCShareableContent.excludingDesktopWindows(
+                false, onScreenWindowsOnly: true)
+            guard let index = displayIndex(for: region, among: content.displays.map(\.frame))
+            else { throw Failure.failed(status: -1) }
+            let display = content.displays[index]
+            // Sin excluir a Parla, la foto sacaba el panel flotante que hubiera
+            // encima del texto en vez del texto. La lectura en vivo ya lo hace.
+            let own = content.applications.filter {
+                $0.bundleIdentifier == Bundle.main.bundleIdentifier
+            }
+            let filter = SCContentFilter(display: display, excludingApplications: own,
+                                         exceptingWindows: [])
+            let configuration = SCStreamConfiguration()
+            configuration.showsCursor = false
+            // `sourceRect` va en puntos de la pantalla, no globales.
+            configuration.sourceRect = region.offsetBy(dx: -display.frame.minX,
+                                                       dy: -display.frame.minY)
+            RegionWatcher.size(configuration, for: region, scale: CGFloat(filter.pointPixelScale))
+            let image = try await SCScreenshotManager.captureImage(contentFilter: filter,
+                                                                   configuration: configuration)
             return try ImageDownscaler.encode(image, as: .png)
         })
+
+    /// La pantalla que tiene más área de la región; la capa de selección cubre
+    /// una sola, así que en la práctica es la que la contiene.
+    static func displayIndex(for region: CGRect, among frames: [CGRect]) -> Int? {
+        let areas = frames.map { frame -> CGFloat in
+            let overlap = frame.intersection(region)
+            return overlap.isNull ? 0 : overlap.width * overlap.height
+        }
+        guard let best = areas.indices.max(by: { areas[$0] < areas[$1] }) else { return nil }
+        return areas[best] > 0 ? best : nil
+    }
 
     /// `nil` si el usuario canceló con Esc.
     func captureRegion() async throws -> Data? {

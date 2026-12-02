@@ -83,3 +83,24 @@ private func escape(for window: NSWindow) -> NSEvent {
     // el arrastre no dibuja nada.
     #expect(SelectionView { _ in }.acceptsFirstMouse(for: nil))
 }
+
+@Test func laFotoSeSacaDeLaPantallaDondeEstaLaRegion() {
+    let principal = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let lateral = CGRect(x: 1440, y: 0, width: 1920, height: 1080)
+    #expect(ScreenCapturer.displayIndex(for: CGRect(x: 1600, y: 100, width: 200, height: 80),
+                                        among: [principal, lateral]) == 1)
+    #expect(ScreenCapturer.displayIndex(for: CGRect(x: 100, y: 100, width: 200, height: 80),
+                                        among: [principal, lateral]) == 0)
+}
+
+@Test func unaRegionACaballoVaALaPantallaQueTieneMasDeElla() {
+    let principal = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let lateral = CGRect(x: 1440, y: 0, width: 1920, height: 1080)
+    #expect(ScreenCapturer.displayIndex(for: CGRect(x: 1400, y: 100, width: 200, height: 80),
+                                        among: [principal, lateral]) == 1)
+}
+
+@Test func unaRegionFueraDeTodaPantallaNoTieneDondeSacarse() {
+    #expect(ScreenCapturer.displayIndex(for: CGRect(x: 5000, y: 0, width: 10, height: 10),
+                                        among: [CGRect(x: 0, y: 0, width: 1440, height: 900)]) == nil)
+}
