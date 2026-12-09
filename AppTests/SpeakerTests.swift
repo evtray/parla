@@ -81,3 +81,12 @@ private func voice(_ language: String, _ quality: Int, _ id: String = "") -> Spe
     ], language: "en")
     #expect(chosen?.identifier == "com.apple.voice.compact.en-US.Samantha")
 }
+
+@Test func nuncaEligeUnaVozQueNoSePuedeCrear() {
+    let chosen = Speaker.bestVoice(among: [
+        Speaker.VoiceOption(identifier: "com.apple.siri.natural.Carmen", language: "es-MX",
+                            quality: 2, isUsable: false),
+        voice("es-MX", 1, "com.apple.voice.compact.es-MX.Paulina"),
+    ])
+    #expect(chosen?.identifier == "com.apple.voice.compact.es-MX.Paulina")
+}
