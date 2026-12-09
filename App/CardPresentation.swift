@@ -22,6 +22,9 @@ final class CardPresentation: Identifiable {
     var state: CardState
     /// El caso que el usuario pidió con «¿No era eso?». `nil`: decide el modelo.
     var forcedKind: CaptureKind? = nil
+    /// Una captura plegada es una sola línea en el panel: así se vuelve a una
+    /// anterior sin recorrer textos largos. La nueva llega abierta.
+    var isExpanded = true
 
     nonisolated var id: UUID {
         switch origin {
@@ -57,6 +60,25 @@ final class CardPresentation: Identifiable {
     init(capture: Capture, state: CardState = .pending) {
         self.origin = .capture(capture)
         self.state = state
+    }
+}
+
+extension CardPresentation {
+    /// Lo que se lee en la línea de una captura plegada: el original sin
+    /// Markdown y sin saltos de línea, o qué pasó con ella.
+    var foldedPreview: String {
+        switch state {
+        case .pending, .ready:
+            ""
+        case .readyCapture(let card) where card.kind == .skip:
+            "No encontré texto en la captura."
+        case .readyCapture(let card):
+            CardMarkdown.plainText(card.source)
+                .split(whereSeparator: \.isNewline)
+                .joined(separator: " ")
+        case .failed(let error):
+            error == .refused ? "No se pudo leer esta captura." : error.readableMessage
+        }
     }
 }
 

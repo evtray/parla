@@ -98,6 +98,13 @@ decide qué hacer con lo que ve:
 Si se equivoca de caso, «¿No era eso?» en la tarjeta vuelve a mandar la misma
 imagen con el caso que elijas.
 
+La tarjeta enseña el **original** y el resultado en dos bloques; el porqué va
+plegado debajo, con cuántas explicaciones trae. La captura nueva llega abierta
+y las anteriores se pliegan en una línea (el caso, el principio del original y
+la hora): un clic la abre otra vez, sin recorrer textos largos. El panel guarda
+las diez últimas capturas, además de las frases de voz. La ✕ de una tarjeta la
+quita del panel; sigue en el historial.
+
 La primera vez macOS pide el permiso de **Grabación de pantalla**. Después de
 darlo hay que cerrar Parla y volver a abrirla. Como cada compilación firmada ad
 hoc es una app nueva para macOS, tras cada `make install` hay que volver a darlo.

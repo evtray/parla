@@ -160,9 +160,16 @@ final class AppState {
     ///
     /// La nueva entra arriba, pegada al texto en vivo, para no tener que buscar
     /// con la vista dónde apareció.
+    ///
+    /// Las capturas tienen su propio tope, más alto: las anteriores van
+    /// plegadas en una línea y el panel sirve para volver a ellas.
     static func mostRecent(_ cards: [CardPresentation],
-                           limit: Int = 3) -> [CardPresentation] {
-        Array(cards.sorted { $0.date > $1.date }.prefix(limit))
+                           limit: Int = 3,
+                           captureLimit: Int = 10) -> [CardPresentation] {
+        let sorted = cards.sorted { $0.date > $1.date }
+        let voice = sorted.filter { $0.capture == nil }.prefix(limit)
+        let captures = sorted.filter { $0.capture != nil }.prefix(captureLimit)
+        return (voice + captures).sorted { $0.date > $1.date }
     }
 
     /// No opcional a propósito: un store ausente perdía tarjetas en silencio.
@@ -594,9 +601,7 @@ final class AppState {
 
             let presentation = CardPresentation(capture: Capture(
                 imageData: prepared.data, mediaType: prepared.mediaType, capturedAt: Date()))
-            cards.append(presentation)
-            trimCards()
-            showPanel()
+            present(capture: presentation)
             sendCapture(presentation, apiKey: apiKey)
         }
     }
@@ -611,6 +616,22 @@ final class AppState {
         }
         #endif
         return try await capturer.captureRegion()
+    }
+
+    /// Pone una captura nueva en el panel: llega abierta y pliega las demás.
+    func present(capture presentation: CardPresentation) {
+        for card in cards where card.capture != nil { card.isExpanded = false }
+        presentation.isExpanded = true
+        cards.append(presentation)
+        trimCards()
+        showPanel()
+    }
+
+    /// ✕ de una tarjeta: sale del panel, no del historial. Sin nada que leer,
+    /// el panel se cierra, como al descartar la cola.
+    func dismissCard(_ presentation: CardPresentation) {
+        cards.removeAll { $0.id == presentation.id }
+        if !isListening, cards.isEmpty, pending.isEmpty { hidePanel() }
     }
 
     /// «¿No era eso?»: la misma imagen, con el caso que el usuario eligió.
