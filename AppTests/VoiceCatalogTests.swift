@@ -1,3 +1,4 @@
+import AVFoundation
 import Testing
 @testable import Parla
 
@@ -45,4 +46,16 @@ private let bells = option("com.apple.speech.synthesis.voice.Bells", "en-US", 1,
 @Test func lasDeSiriLoDicenEnLaEtiqueta() {
     var usableNora = nora; usableNora.isUsable = true
     #expect(VoiceCatalog.label(for: usableNora) == "Voice 4 (Siri) — Estados Unidos")
+}
+
+@Test @MainActor func lasVocesSeReleenAlDescargarOtra() async {
+    let state = AppState()
+    let before = state.voicesVersion
+    NotificationCenter.default.post(name: AVSpeechSynthesizer.availableVoicesDidChangeNotification,
+                                    object: nil)
+    let deadline = ContinuousClock.now + .seconds(2)
+    while ContinuousClock.now < deadline, state.voicesVersion == before {
+        try? await Task.sleep(for: .milliseconds(20))
+    }
+    #expect(state.voicesVersion > before)
 }

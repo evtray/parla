@@ -89,7 +89,7 @@ final class Speaker {
     /// Cambia la voz. Vale desde la siguiente frase: la que suena acaba con la de antes.
     func setVoice(identifier: String?) {
         voice = VoiceCatalog.resolve(savedID: identifier, language: language,
-                                     among: VoiceCatalog.installed())
+                                     among: VoiceCatalog.current())
             .flatMap { AVSpeechSynthesisVoice(identifier: $0.identifier) }
         Log.audio.info("voz para «\(language)»: \(voice?.identifier ?? "ninguna")")
     }

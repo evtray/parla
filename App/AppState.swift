@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import Foundation
 import Observation
@@ -44,8 +45,10 @@ final class AppState {
     let microphoneGate = MicrophoneGate()
     /// «Probar» en Ajustes: aparte, para no cortar los subtítulos.
     @ObservationIgnored private var previewSpeaker: Speaker?
-    /// Crear cada voz para saber si se puede usar cuesta: una vez por arranque.
-    @ObservationIgnored private var installedVoices: [Speaker.VoiceOption]?
+    /// Sube cuando el sistema avisa de que cambiaron las voces (una descargada
+    /// con «Descargar más voces…»): los selectores las vuelven a leer.
+    private(set) var voicesVersion = 0
+    @ObservationIgnored private var voicesObserver: (any NSObjectProtocol)?
 
     /// Se persiste al cambiarlo. Apagarla calla lo que esté sonando.
     var readsSubtitlesAloud: Bool = Preferences.shared.readsSubtitlesAloud {
@@ -142,6 +145,11 @@ final class AppState {
             listeningContent: { [unowned self] in AnyView(ListeningView(state: self)) },
             onListeningClose: { [unowned self] in self.listening.stop() })
         listening.onAudibleChange = { [microphoneGate] in microphoneGate.set(closed: $0) }
+        voicesObserver = NotificationCenter.default.addObserver(
+            forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification, object: nil, queue: nil
+        ) { [weak self] _ in
+            Task { @MainActor in self?.voicesVersion += 1 }
+        }
         setup.startObserving()
         Task { await setup.refresh() }
     }
@@ -670,9 +678,8 @@ final class AppState {
 
     /// Las voces de `language` que se pueden usar, para los selectores.
     func voiceOptions(for language: String) -> [Speaker.VoiceOption] {
-        let installed = installedVoices ?? VoiceCatalog.installed()
-        installedVoices = installed
-        return VoiceCatalog.voices(for: language, among: installed)
+        _ = voicesVersion
+        return VoiceCatalog.voices(for: language, among: VoiceCatalog.current())
     }
 
     /// «Probar»: una frase corta con la voz elegida para `language`.

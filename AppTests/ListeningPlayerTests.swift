@@ -175,4 +175,96 @@ struct ListeningPlayerTests {
         player.play(from: 0)
         #expect(await waitUntil(timeout: .milliseconds(1500)) { player.currentWord != nil })
     }
+
+    // MARK: - Revisión final
+
+    @Test func unTextoLargoAvanzaOracionPorOracion() async {
+        // Más de ~220 caracteres: el sintetizador lo parte en trozos y cada uno
+        // vuelve a contar el audio desde 0.
+        let page = (1...8).map { "This is sentence number \($0) of a longer page, with a few more words in it." }
+            .joined(separator: " ")
+        let player = makePlayer(text: page)
+        defer { player.stop() }
+        player.speed = .x200
+        player.play(from: 0)
+        var visited: [Int] = []
+        let deadline = ContinuousClock.now + .seconds(30)
+        while ContinuousClock.now < deadline, player.status != .finished, (visited.last ?? 0) < 5 {
+            if let index = sentence(of: player.currentWord, in: player), index != visited.last {
+                visited.append(index)
+            }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        // Una tras otra, desde la primera y sin saltarse ninguna.
+        #expect(visited == Array(0..<visited.count), "oraciones resaltadas: \(visited)")
+        #expect((visited.last ?? 0) >= 5, "oraciones resaltadas: \(visited)")
+    }
+
+    @Test func dosVecesAdelanteSeguidasSaltanDosOraciones() async {
+        let player = makePlayer()
+        defer { player.stop() }
+        player.play(from: 0)
+        #expect(await waitUntil(timeout: .seconds(5)) { sentence(of: player.currentWord, in: player) == 0 })
+        player.next()
+        player.next()
+        #expect(await waitUntil(timeout: .seconds(3)) { player.currentWord != nil })
+        #expect(sentence(of: player.currentWord, in: player) == 2)
+    }
+
+    @Test func dosVecesAtrasSeguidasVanALaAnterior() async {
+        let long = "One cat sat on the warm mat for the whole long afternoon. "
+            + "Two dogs ran around the big green park twice before lunch today. "
+            + "Three birds flew over the quiet river at dawn."
+        let player = makePlayer(text: long)
+        defer { player.stop() }
+        player.play(from: 60)
+        #expect(await waitUntil(timeout: .seconds(5)) { sentence(of: player.currentWord, in: player) == 1 })
+        try? await Task.sleep(for: .seconds(2))
+        // La primera vuelve al principio de la oración; la segunda, enseguida, a la anterior.
+        player.previous()
+        player.previous()
+        #expect(await waitUntil(timeout: .seconds(3)) { player.currentWord != nil })
+        #expect(sentence(of: player.currentWord, in: player) == 0)
+    }
+
+    @Test func conRepetirUnaSeleccionSinPalabrasNoSuena() async {
+        let player = makePlayer()
+        defer { player.stop() }
+        player.isRepeating = true
+        player.playSelection(NSRange(location: 3, length: 1))   // el espacio entre «One» y «cat»
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(player.status == .idle)
+    }
+
+    @Test func enPausaYAlTerminarElMotorSeDetiene() async {
+        let player = makePlayer()
+        defer { player.stop() }
+        player.play(from: 0)
+        #expect(await waitUntil(timeout: .seconds(5)) { player.currentWord != nil })
+        player.togglePlayPause()
+        let word = player.currentWord
+        #expect(!player.isEngineRunning)
+        player.togglePlayPause()
+        #expect(await waitUntil(timeout: .seconds(5)) { player.currentWord != word })
+        #expect((player.currentWord?.location ?? -1) >= (word?.location ?? .max))
+        #expect(await waitUntil(timeout: .seconds(15)) { player.status == .finished })
+        #expect(!player.isEngineRunning)
+    }
+
+    @Test func conRepetirSinSeleccionRepiteLaOracion() async {
+        let player = makePlayer()
+        defer { player.stop() }
+        player.isRepeating = true
+        player.play(from: 13)                                   // «Two dogs ran.»
+        let words = await wordsHeard(by: player, timeout: .seconds(10)) { player.passes >= 2 }
+        #expect(player.passes >= 2)
+        #expect(!words.isEmpty)
+        #expect(words.allSatisfy { $0.location >= 13 && NSMaxRange($0) <= 27 })
+    }
+
+    @Test func elResaltadoDescuentaLoQueTardaEnLlegarAlAltavoz() {
+        // Por Bluetooth, lo que se oye va ~0,2 s por detrás de lo que se genera.
+        #expect(ListeningPlayer.heardFrame(sampleTime: 22_050, latency: 0.2, sampleRate: 22_050) == 17_640)
+        #expect(ListeningPlayer.heardFrame(sampleTime: 1_000, latency: 0.2, sampleRate: 22_050) == 0)
+    }
 }

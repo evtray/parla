@@ -1,6 +1,7 @@
 import AVFoundation
 import Observation
 import ParlaCore
+import Synchronization
 
 /// El reproductor de la ventana de escucha: lee desde una oración hasta el
 /// final, una selección o una oración en bucle, con la palabra que suena.
@@ -53,6 +54,10 @@ final class ListeningPlayer {
         didSet { engine.mainMixerNode.outputVolume = outputVolume }
     }
 
+    /// Si el motor de audio está en marcha. Parado en pausa y al terminar:
+    /// uno en marcha no deja que el Mac entre en reposo.
+    var isEngineRunning: Bool { engine.isRunning }
+
     /// `true` al empezar a sonar, `false` al dejar de sonar. Solo cuando cambia.
     @ObservationIgnored var onAudibleChange: (@MainActor (Bool) -> Void)?
 
@@ -70,7 +75,16 @@ final class ListeningPlayer {
     @ObservationIgnored private let engine = AVAudioEngine()
     @ObservationIgnored private let player = AVAudioPlayerNode()
     @ObservationIgnored private var connectedFormat: AVAudioFormat?
-    @ObservationIgnored private var installedVoices: [Speaker.VoiceOption]?
+    /// Avisa cuando acaba la síntesis entera, no solo un trozo.
+    @ObservationIgnored private var synthesisDelegate: SynthesisDelegate?
+    /// Lo que se está sintetizando: su fin llega por el delegado.
+    @ObservationIgnored private var currentUtterance: AVSpeechUtterance?
+    /// Los trozos de la síntesis actual, compartidos con los callbacks.
+    @ObservationIgnored private var currentChunks: ChunkCounter?
+    /// Los buffers vacíos (fin de trozo) que ya pasaron por `receive`.
+    @ObservationIgnored private var chunksReceived = 0
+    /// Cuántos trozos tuvo la síntesis, cuando el delegado dice que terminó.
+    @ObservationIgnored private var chunksExpected: Int?
 
     @ObservationIgnored private var unit: Unit?
     @ObservationIgnored private var timeline = ListeningTimeline(start: 0)
@@ -99,6 +113,11 @@ final class ListeningPlayer {
         self.preferences = preferences
         speed = preferences.listeningSpeed
         engine.attach(player)
+        let delegate = SynthesisDelegate { [weak self] utterance in
+            Task { @MainActor in self?.synthesisFinished(utterance) }
+        }
+        synthesisDelegate = delegate
+        synthesizer.delegate = delegate
     }
 
     /// Otro texto: calla el anterior en el acto. 🔁 sigue como estaba: solo se
@@ -130,7 +149,11 @@ final class ListeningPlayer {
     /// Suena solo `range`; en bucle con 🔁.
     func playSelection(_ range: NSRange) {
         let clamped = NSIntersectionRange(range, NSRange(location: 0, length: script.length))
-        guard clamped.length > 0 else { return }
+        // Un espacio o un signo suelto (doble clic entre dos palabras) no suena:
+        // con 🔁 daría vueltas en silencio con el micrófono cerrado.
+        guard (script.text as NSString).substring(with: clamped)
+            .rangeOfCharacter(from: .alphanumerics) != nil
+        else { return }
         selection = clamped
         start(.selection(clamped))
     }
@@ -144,6 +167,8 @@ final class ListeningPlayer {
                 pausedInGap = true
             }
             player.pause()
+            // Un motor en marcha, aunque calle, no deja que el Mac entre en reposo.
+            engine.pause()
             stopTrackingPosition()
             setStatus(.paused)
         case .paused:
@@ -227,12 +252,14 @@ final class ListeningPlayer {
         }
     }
 
-    /// Segundos desde la primera palabra de la oración, o `nil` si no se sabe.
+    /// Segundos desde la primera palabra de la oración. Recién empezada (aún no
+    /// suena su primera palabra) es 0, para que ⏮⏮ seguidos vayan a la
+    /// anterior; sin nada sonando, `nil`.
     private func elapsed(inSentence index: Int) -> TimeInterval? {
-        guard status == .playing || status == .paused,
-              let first = timeline.byteOffset(ofFirstWordFrom: script.sentences[index].location),
+        guard status == .playing || status == .paused else { return nil }
+        guard let first = timeline.byteOffset(ofFirstWordFrom: script.sentences[index].location),
               first <= heardBytes
-        else { return nil }
+        else { return 0 }
         return Double(heardBytes - first) / (Double(bytesPerFrame) * sampleRate)
     }
 
@@ -243,6 +270,8 @@ final class ListeningPlayer {
         self.unit = unit
         passes = 1
         currentWord = nil
+        // ⏮ y ⏭ seguidos parten de la unidad nueva, no de la última palabra que sonó.
+        lastHeardLocation = nil
         let range = range(of: unit)
         timeline = ListeningTimeline(start: range.location)
         let utterance = AVSpeechUtterance(string: (script.text as NSString).substring(with: range))
@@ -254,24 +283,49 @@ final class ListeningPlayer {
         trackPosition()
 
         let current = generation
+        let chunks = ChunkCounter()
+        currentChunks = chunks
+        currentUtterance = utterance
         // @Sendable explícitos: el sintetizador llama desde su propio hilo, y un
-        // cierre que heredara @MainActor abortaría al comprobar el executor.
+        // cierre que heredara @MainActor abortaría al comprobar el executor. Los
+        // dos callbacks corren en serie en ese hilo: el contador de trozos pasa
+        // cada marca a bytes desde el principio antes de saltar al principal.
         synthesizer.write(utterance, toBufferCallback: { @Sendable [weak self] buffer in
             guard let pcm = buffer as? AVAudioPCMBuffer else { return }
+            let bytes = Int(pcm.frameLength) * Int(pcm.format.streamDescription.pointee.mBytesPerFrame)
+            chunks.state.withLock { $0.receive(bytes: bytes) }
             let chunk = AudioChunk(buffer: pcm)
             Task { @MainActor in self?.receive(chunk, generation: current) }
         }, toMarkerCallback: { @Sendable [weak self] markers in
-            let words = markers.filter { $0.mark == .word }.map { ($0.textRange, $0.byteSampleOffset) }
+            let words = chunks.state.withLock { chunks in
+                markers.filter { $0.mark == .word }
+                    .map { ($0.textRange, chunks.absolute($0.byteSampleOffset)) }
+            }
             guard !words.isEmpty else { return }
             Task { @MainActor in self?.receive(words, generation: current) }
         })
     }
 
     private func resolvedVoice() -> AVSpeechSynthesisVoice? {
-        let installed = installedVoices ?? VoiceCatalog.installed()
-        installedVoices = installed
-        return VoiceCatalog.resolve(savedID: voiceID, language: language, among: installed)
+        VoiceCatalog.resolve(savedID: voiceID, language: language, among: VoiceCatalog.current())
             .flatMap { AVSpeechSynthesisVoice(identifier: $0.identifier) }
+    }
+
+    /// El delegado avisa del final de la síntesis entera. Para entonces ya
+    /// salieron todos los buffers vacíos de sus trozos: cuántos fueron dice
+    /// cuándo ha pasado el último por `receive`.
+    private func synthesisFinished(_ utterance: ObjectIdentifier) {
+        guard let currentUtterance, ObjectIdentifier(currentUtterance) == utterance,
+              let currentChunks
+        else { return }
+        chunksExpected = currentChunks.state.withLock { $0.finishedChunks }
+        markSynthesisDoneIfComplete()
+    }
+
+    private func markSynthesisDoneIfComplete() {
+        guard let chunksExpected, chunksReceived >= chunksExpected else { return }
+        synthesisDone = true
+        finishPassIfDone()
     }
 
     private func receive(_ words: [(NSRange, Int)], generation: Int) {
@@ -282,10 +336,10 @@ final class ListeningPlayer {
     private func receive(_ chunk: AudioChunk, generation: Int) {
         guard generation == self.generation, let unit else { return }
         let buffer = chunk.buffer
-        // Un buffer vacío marca el final de la síntesis.
+        // Un buffer vacío cierra un trozo; el final de todo lo dice el delegado.
         guard buffer.frameLength > 0 else {
-            synthesisDone = true
-            finishPassIfDone()
+            chunksReceived += 1
+            markSynthesisDoneIfComplete()
             return
         }
         // Una selección o una oración se pueden repetir (🔁 puede encenderse a
@@ -293,7 +347,14 @@ final class ListeningPlayer {
         if case .toEnd = unit {} else { cachedBuffers.append(buffer) }
         guard prepareEngine(for: buffer.format) else { return }
         schedule(buffer, generation: generation)
-        if status == .playing, !player.isPlaying { player.play() }
+        if status == .playing { startPlayer() }
+    }
+
+    /// `play()` con el motor en marcha: en pausa y al terminar se detiene, y un
+    /// cambio de salida (unos AirPods que abren el micro) también lo para.
+    private func startPlayer() {
+        guard let connectedFormat, prepareEngine(for: connectedFormat) else { return }
+        if !player.isPlaying { player.play() }
     }
 
     private func prepareEngine(for format: AVAudioFormat) -> Bool {
@@ -374,11 +435,12 @@ final class ListeningPlayer {
             finishPassIfDone()
             return
         }
-        player.play()
+        startPlayer()
     }
 
     private func finish() {
         halt()
+        engine.pause()
         currentWord = nil
         setStatus(.finished)
         Log.audio.info("escucha: terminó")
@@ -403,7 +465,7 @@ final class ListeningPlayer {
             loopCurrentSentence()
             return
         }
-        player.play()
+        startPlayer()
     }
 
     /// Velocidad o voz nuevas: sonando, se sintetiza de nuevo; en pausa, al reanudar.
@@ -435,6 +497,10 @@ final class ListeningPlayer {
         player.stop()
         pendingBuffers = 0
         synthesisDone = false
+        currentUtterance = nil
+        currentChunks = nil
+        chunksReceived = 0
+        chunksExpected = nil
         cachedBuffers = []
         heardBytes = 0
         pausedInGap = false
@@ -472,9 +538,38 @@ final class ListeningPlayer {
               let playerTime = player.playerTime(forNodeTime: nodeTime),
               playerTime.sampleTime >= 0
         else { return }
-        heardBytes = Int(playerTime.sampleTime) * bytesPerFrame
+        heardBytes = Self.heardFrame(sampleTime: playerTime.sampleTime,
+                                     latency: player.outputPresentationLatency,
+                                     sampleRate: sampleRate) * bytesPerFrame
         let word = timeline.word(atByteOffset: heardBytes)
         if word != currentWord { currentWord = word }
         if let word { lastHeardLocation = word.location }
+    }
+
+    /// El frame que se oye: el que se genera menos lo que tarda en llegar al
+    /// altavoz (por Bluetooth, ~0,2 s). Sin esto el resaltado va por delante.
+    nonisolated static func heardFrame(sampleTime: AVAudioFramePosition, latency: TimeInterval,
+                                       sampleRate: Double) -> Int {
+        max(0, Int(sampleTime) - Int((latency * sampleRate).rounded()))
+    }
+}
+
+/// Los trozos de una síntesis, compartidos entre los dos callbacks de `write`,
+/// que corren en el hilo del sintetizador.
+private final class ChunkCounter: Sendable {
+    let state = Mutex(SynthesisChunks())
+}
+
+/// El fin de la síntesis entera. Puede llegar en cualquier hilo: solo pasa el
+/// identificador de la utterance, que es `Sendable`.
+private final class SynthesisDelegate: NSObject, AVSpeechSynthesizerDelegate, Sendable {
+    private let onFinish: @Sendable (ObjectIdentifier) -> Void
+
+    init(onFinish: @escaping @Sendable (ObjectIdentifier) -> Void) {
+        self.onFinish = onFinish
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        onFinish(ObjectIdentifier(utterance))
     }
 }
