@@ -51,7 +51,7 @@ final class OverlayWindow: NSWindow {
         // retener la ventana en otro sitio, `orderOut` basta para que se libere.
         isReleasedWhenClosed = false
         contentView = SelectionView(
-            onStart: { [weak self] in self?.bar?.isHidden = true },
+            onStart: { [weak self] in self?.dragBegan() },
             onEnd: { [weak self] rect in self?.dragEnded(rect) })
     }
 
@@ -74,6 +74,11 @@ final class OverlayWindow: NSWindow {
 
     /// El botón «Traducir».
     func confirmFromBar() { handle(selection.confirm()) }
+
+    private func dragBegan() {
+        selection.dragBegan()
+        bar?.isHidden = true
+    }
 
     private func dragEnded(_ rect: CGRect?) {
         handle(selection.dragEnded(rect))

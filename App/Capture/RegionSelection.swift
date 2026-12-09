@@ -22,15 +22,26 @@ struct RegionSelection {
         return rect.width >= 4 && rect.height >= 4
     }
 
+    /// Se está arrastrando un recuadro nuevo.
+    private(set) var isDragging = false
+
+    /// Empieza un arrastre. Hasta que se suelte, Enter no confirma: el recuadro
+    /// guardado ya no es el que se ve, y con el arrastre del trackpad el
+    /// «soltar» llega con retraso.
+    mutating func dragBegan() { isDragging = true }
+
     /// Un arrastre válido reemplaza el recuadro; un clic conserva el que había.
     mutating func dragEnded(_ candidate: CGRect?) -> Outcome {
+        isDragging = false
         if Self.isRegion(candidate) { region = candidate }
         return .keepOpen
     }
 
-    /// Enter o «Traducir»: sin recuadro no hay nada que confirmar.
+    /// Enter o «Traducir»: sin recuadro, o a mitad de un arrastre, no hay nada
+    /// que confirmar.
     func confirm() -> Outcome {
-        region.map { .finish($0) } ?? .keepOpen
+        guard !isDragging else { return .keepOpen }
+        return region.map { .finish($0) } ?? .keepOpen
     }
 
     /// Esc o «Cancelar»: en cualquier momento.

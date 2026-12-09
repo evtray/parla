@@ -68,3 +68,23 @@ private let barra = CGSize(width: 300, height: 30)
     let derecha = CGRect(x: 900, y: 300, width: 80, height: 100)
     #expect(RegionSelection.barOrigin(for: derecha, barSize: barra, in: pantalla).x == 700)
 }
+
+@Test func elEnterDuranteUnArrastreNoConfirmaElRecuadroViejo() {
+    // Con el arrastre del trackpad, el «soltar» llega tarde: el Enter de ese
+    // momento no puede enviar el recuadro de antes, que ya no es el que se ve.
+    var s = RegionSelection()
+    _ = s.dragEnded(grande)
+    s.dragBegan()
+    #expect(s.confirm() == .keepOpen)
+    let otro = CGRect(x: 0, y: 0, width: 50, height: 50)
+    _ = s.dragEnded(otro)
+    #expect(s.confirm() == .finish(otro))
+}
+
+@Test func unClicTrasEmpezarNoBloqueaElEnter() {
+    var s = RegionSelection()
+    _ = s.dragEnded(grande)
+    s.dragBegan()
+    _ = s.dragEnded(clic)
+    #expect(s.confirm() == .finish(grande))
+}

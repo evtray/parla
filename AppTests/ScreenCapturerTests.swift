@@ -203,3 +203,14 @@ private func drag(in window: OverlayWindow) throws {
     try await Task.sleep(for: .milliseconds(200))
     #expect(weakWindow == nil)
 }
+
+@Test @MainActor func elReturnAMitadDeRehacerNoEnviaElRecuadroViejo() throws {
+    var calls = 0
+    let window = OverlayWindow(screen: try #require(NSScreen.main)) { _ in calls += 1 }
+    let view = try #require(window.contentView as? SelectionView)
+    try drag(in: window)
+    view.mouseDown(with: mouse(.leftMouseDown, at: CGPoint(x: 400, y: 400), in: window))
+    window.keyDown(with: key(36, for: window))
+    #expect(calls == 0)
+    window.keyDown(with: escape(for: window))
+}
