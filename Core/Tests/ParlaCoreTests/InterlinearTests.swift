@@ -73,6 +73,15 @@ private func p(_ s: String, _ r: String) -> InterlinearPair { InterlinearPair(so
             == ["It costs $3.5 per seat.", "Use e.g. the app."])
 }
 
+@Test func losTratamientosDelEspanolNoPartenLaOracion() {
+    // Sin decirle el idioma, el tokenizador corta en «Sr.»: el bloque caería
+    // entero, y con un error contrario en el inglés, emparejaría mal.
+    #expect(Interlinear.pair(source: "He spoke with Mr. García yesterday. Then he left.",
+                             result: "Habló con el Sr. García ayer. Luego se fue.")
+            == [.paragraph([p("He spoke with Mr. García yesterday.", "Habló con el Sr. García ayer."),
+                            p("Then he left.", "Luego se fue.")])])
+}
+
 @Test func losSignosDelEspanolSeRespetan() {
     #expect(Interlinear.sentences("¿Te parece bien? ¡Claro! Quedamos «mañana».")
             == ["¿Te parece bien?", "¡Claro!", "Quedamos «mañana»."])

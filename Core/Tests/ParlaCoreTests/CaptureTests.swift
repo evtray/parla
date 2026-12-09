@@ -53,5 +53,11 @@ import Foundation
     // o parte oraciones, el bloque cae al párrafo entero.
     let text = CaptureSystemPrompt.text
     #expect(text.contains("las mismas oraciones que source"))
-    #expect(text.contains("En understand y translate"))
+    #expect(text.contains("En understand, dentro de cada párrafo"))
+}
+
+@Test func enTranslateElInglesNaturalPuedePartirOraciones() {
+    // El inglés de translate es el que Edwin manda: si suena mejor partido,
+    // se parte, y la vista intercalada cae a ese párrafo entero.
+    #expect(CaptureSystemPrompt.text.contains("salvo que el inglés natural"))
 }

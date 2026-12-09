@@ -35,9 +35,13 @@ public enum Interlinear {
         let resultBlocks = CardMarkdown.parse(result)
         guard !sourceBlocks.isEmpty, sourceBlocks.count == resultBlocks.count else { return nil }
 
+        // Un tokenizador por lado, con su idioma: sin él, «Sr.» o «EE. UU.»
+        // parten la oración en español. Crearlo cuesta más que usarlo, y
+        // esto corre en el `body` de la tarjeta.
+        let splitter = Splitter(source: tokenizer(for: source), result: tokenizer(for: result))
         var blocks: [InterlinearBlock] = []
         for (original, translated) in zip(sourceBlocks, resultBlocks) {
-            guard let block = pair(original, translated) else { return nil }
+            guard let block = pair(original, translated, splitter) else { return nil }
             blocks.append(block)
         }
         return blocks
@@ -45,26 +49,45 @@ public enum Interlinear {
 
     /// Las oraciones de un texto, sin espacios alrededor; vacías fuera.
     public static func sentences(_ text: String) -> [String] {
+        sentences(text, with: tokenizer(for: text))
+    }
+
+    // MARK: - Privado
+
+    private struct Splitter {
+        let source: NLTokenizer
+        let result: NLTokenizer
+    }
+
+    /// Con el idioma dominante del texto entero, que se reconoce mejor que el
+    /// de una oración suelta. Si no se reconoce, el tokenizador decide.
+    private static func tokenizer(for text: String) -> NLTokenizer {
         let tokenizer = NLTokenizer(unit: .sentence)
+        if let language = NLLanguageRecognizer.dominantLanguage(for: text) {
+            tokenizer.setLanguage(language)
+        }
+        return tokenizer
+    }
+
+    private static func sentences(_ text: String, with tokenizer: NLTokenizer) -> [String] {
         tokenizer.string = text
         return tokenizer.tokens(for: text.startIndex..<text.endIndex)
             .map { text[$0].trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
     }
 
-    // MARK: - Privado
-
-    private static func pair(_ original: CardBlock, _ translated: CardBlock) -> InterlinearBlock? {
+    private static func pair(_ original: CardBlock, _ translated: CardBlock,
+                             _ splitter: Splitter) -> InterlinearBlock? {
         switch (original, translated) {
         case (.paragraph(let source), .paragraph(let result)):
-            return .paragraph(sentencePairs(source, result))
+            return .paragraph(sentencePairs(source, result, splitter))
         case (.heading(let level, let source), .heading(_, let result)):
-            return .heading(level: level, sentencePairs(source, result))
+            return .heading(level: level, sentencePairs(source, result, splitter))
         case (.listItem(let ordered, let number, let depth, let source),
               .listItem(let otherOrdered, _, let otherDepth, let result))
             where ordered == otherOrdered && depth == otherDepth:
             return .listItem(ordered: ordered, number: number, depth: depth,
-                             sentencePairs(source, result))
+                             sentencePairs(source, result, splitter))
         case (.table(let sourceHeader, let sourceRows), .table(let resultHeader, let resultRows)):
             guard sourceHeader.count == resultHeader.count,
                   sourceRows.count == resultRows.count else { return nil }
@@ -76,9 +99,10 @@ public enum Interlinear {
     }
 
     /// Oración con oración si las dos listas casan; si no, el texto entero.
-    private static func sentencePairs(_ source: String, _ result: String) -> [InterlinearPair] {
-        let originals = sentences(source)
-        let translations = sentences(result)
+    private static func sentencePairs(_ source: String, _ result: String,
+                                      _ splitter: Splitter) -> [InterlinearPair] {
+        let originals = sentences(source, with: splitter.source)
+        let translations = sentences(result, with: splitter.result)
         guard originals.count == translations.count,
               (originals + translations).allSatisfy(hasBalancedInline) else {
             return [InterlinearPair(source: source, result: result)]

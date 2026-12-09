@@ -32,8 +32,24 @@ struct CaptureCardView: View {
 
     // MARK: - Cabecera
 
-    /// Toda la franja pliega y despliega; los botones van aparte.
+    /// La franja de la izquierda pliega y despliega; los controles van aparte,
+    /// fuera del gesto: el selector es un control de AppKit y un toque suyo no
+    /// debe plegar la tarjeta.
     private var header: some View {
+        HStack(spacing: 8) {
+            foldArea
+            if presentation.isExpanded, let card = readyCard {
+                layoutPicker
+                HeaderButton(systemImage: "speaker.wave.2", help: "Escuchar el inglés") {
+                    onHear(card)
+                }
+            }
+            HeaderButton(systemImage: "xmark", help: "Quitar del panel (sigue en el historial)",
+                         action: onDismiss)
+        }
+    }
+
+    private var foldArea: some View {
         HStack(spacing: 8) {
             Image(systemName: "chevron.right")
                 .font(.caption2.weight(.bold))
@@ -51,13 +67,7 @@ struct CaptureCardView: View {
                     time
                     Color.clear.frame(width: 0, height: 0)
                 }
-                Spacer(minLength: 8)
-                if let card = readyCard {
-                    layoutPicker
-                    HeaderButton(systemImage: "speaker.wave.2", help: "Escuchar el inglés") {
-                        onHear(card)
-                    }
-                }
+                Spacer(minLength: 0)
             } else {
                 Text(presentation.foldedPreview)
                     .font(.caption)
@@ -66,8 +76,6 @@ struct CaptureCardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 time
             }
-            HeaderButton(systemImage: "xmark", help: "Quitar del panel (sigue en el historial)",
-                         action: onDismiss)
         }
         .contentShape(Rectangle())
         .onTapGesture {
