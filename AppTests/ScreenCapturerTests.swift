@@ -71,6 +71,18 @@ private func escape(for window: NSWindow) -> NSEvent {
     #expect(weakWindow == nil)
 }
 
+@Test @MainActor func laCapaNoActivaParla() throws {
+    // Activar Parla trae al frente todas sus ventanas abiertas («Escuchar»,
+    // Estudio) encima de lo que se quiere capturar. Un panel que no activa
+    // recibe Esc y Enter sin eso.
+    let window = OverlayWindow(screen: try #require(NSScreen.main)) { _ in }
+    #expect((window as NSWindow) is NSPanel)
+    #expect(window.styleMask.contains(.nonactivatingPanel))
+    #expect(window.canBecomeKey)
+    #expect(!window.hidesOnDeactivate)
+    window.keyDown(with: escape(for: window))
+}
+
 @Test @MainActor func laCapaAparecePorEncimaDeUnaAppAPantallaCompleta() throws {
     let window = OverlayWindow(screen: try #require(NSScreen.main)) { _ in }
     #expect(window.collectionBehavior.contains(.fullScreenAuxiliary))

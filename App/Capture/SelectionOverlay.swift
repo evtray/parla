@@ -15,23 +15,22 @@ enum SelectionOverlay {
                 ?? NSScreen.main
         else { return nil }
 
-        // Para devolverle el foco al terminar: capturar no debería sacarte de lo
-        // que estabas escribiendo.
-        let previous = NSWorkspace.shared.frontmostApplication
+        // Parla no se activa: la capa es un panel que recibe Esc y Enter sin
+        // eso, así que la app en uso sigue con el foco y las otras ventanas de
+        // Parla («Escuchar», Estudio) se quedan donde estaban, detrás.
         return await withCheckedContinuation { continuation in
             let window = OverlayWindow(screen: screen) { rect in
-                if let previous, previous != NSRunningApplication.current { previous.activate() }
                 continuation.resume(returning: rect)
             }
-            // Sin activar la app, la capa no recibe el Esc.
-            NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
             NSCursor.crosshair.push()
         }
     }
 }
 
-final class OverlayWindow: NSWindow {
+/// Un panel que no activa la app: activar Parla traería al frente todas sus
+/// ventanas abiertas, encima de lo que se quiere capturar.
+final class OverlayWindow: NSPanel {
     private let finish: (CGRect?) -> Void
     private var finished = false
     private var selection = RegionSelection()
@@ -39,8 +38,11 @@ final class OverlayWindow: NSWindow {
 
     init(screen: NSScreen, finish: @escaping (CGRect?) -> Void) {
         self.finish = finish
-        super.init(contentRect: screen.frame, styleMask: .borderless,
+        super.init(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
+        // Un panel se esconde al desactivarse la app por defecto; esta capa
+        // nunca la activa, y no debe desaparecer a medias.
+        hidesOnDeactivate = false
         level = .screenSaver
         isOpaque = false
         backgroundColor = NSColor.black.withAlphaComponent(0.15)
