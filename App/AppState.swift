@@ -24,9 +24,6 @@ final class AppState {
     @ObservationIgnored private var subtitleTask: Task<Void, Never>?
     @ObservationIgnored private var subtitleEngine: SpeechTranscriberEngine?
     @ObservationIgnored private var subtitleSpeaker: Speaker?
-    /// Aparte del de los subtítulos: cada uno tiene la voz de su idioma, y
-    /// escuchar una captura no corta lo que estén leyendo.
-    @ObservationIgnored private var captureSpeaker: Speaker?
 
     /// La voz elegida para cada idioma (código de dos letras); sin entrada,
     /// la automática. Se persiste, y la de español vale desde la siguiente
@@ -697,17 +694,22 @@ final class AppState {
         listening.play(from: 0)
     }
 
-    /// «Escuchar»: lee el inglés de la tarjeta con una voz del Mac, sin red.
-    /// Pulsarlo otra vez empieza de nuevo en lugar de encolar.
+    /// 🔊 de una captura: abre «Escuchar» con su inglés, con una voz del Mac,
+    /// sin red. No corta lo que estén leyendo los subtítulos.
     func hear(_ card: CaptureCard) {
         let text = card.spokenText
-        guard !text.isEmpty else { return }
-        let language = Speaker.language(of: text)
-        captureSpeaker?.stop()
-        if captureSpeaker?.language != language {
-            captureSpeaker = Speaker(language: language)
-        }
-        captureSpeaker?.say(text)
+        listen(to: text, language: ListeningLanguage.language(
+            origin: "screen", kind: card.kind.rawValue, text: text,
+            hasVoices: VoiceCatalog.hasVoices))
+    }
+
+    /// «Escuchar» en el historial: vale para cualquier fila, porque la voz y
+    /// los subtítulos también tienen un lado en inglés.
+    func hear(_ card: StoredCard) {
+        let text = card.plainEnglishText
+        listen(to: text, language: ListeningLanguage.language(
+            origin: card.origin, kind: card.kind, text: text,
+            hasVoices: VoiceCatalog.hasVoices))
     }
 
     private func sendCapture(_ presentation: CardPresentation, apiKey: String) {
