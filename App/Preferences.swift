@@ -11,6 +11,10 @@ struct Preferences: @unchecked Sendable {
     /// ajustes reales.
     let defaults: UserDefaults
 
+    /// Público para que la tarjeta lo lea con `@AppStorage` y cambie a la vez
+    /// en todas las capturas del panel.
+    static let captureLayoutKey = "captureLayout"
+
     private enum Key {
         static let translationMode = "translationMode"
         static let model = "model"
@@ -123,6 +127,15 @@ struct Preferences: @unchecked Sendable {
     var voiceIDs: [String: String] {
         get { defaults.dictionary(forKey: Key.voiceIDs) as? [String: String] ?? [:] }
         nonmutating set { defaults.set(newValue, forKey: Key.voiceIDs) }
+    }
+
+    /// Bloques si nunca se eligió o si lo guardado ya no es un modo.
+    var captureLayout: CaptureLayout {
+        get {
+            defaults.string(forKey: Self.captureLayoutKey)
+                .flatMap(CaptureLayout.init(rawValue:)) ?? .blocks
+        }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Self.captureLayoutKey) }
     }
 
     /// La velocidad de la ventana de escucha. Una guardada que ya no es un

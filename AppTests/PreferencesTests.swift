@@ -164,3 +164,23 @@ private func withScratchDefaults(_ body: (UserDefaults) throws -> Void) rethrows
         #expect(Preferences(defaults: defaults).listeningSpeed == .x100)
     }
 }
+
+@Test func elModoDeVistaEsBloquesSiNuncaSeEligio() {
+    withScratchDefaults { defaults in
+        #expect(Preferences(defaults: defaults).captureLayout == .blocks)
+    }
+}
+
+@Test func elModoDeVistaSobreviveAReabrirLaApp() {
+    withScratchDefaults { defaults in
+        Preferences(defaults: defaults).captureLayout = .interlinear
+        #expect(Preferences(defaults: defaults).captureLayout == .interlinear)
+    }
+}
+
+@Test func unModoDeVistaGuardadoQueNoExisteCaeABloques() {
+    withScratchDefaults { defaults in
+        defaults.set("columnas", forKey: Preferences.captureLayoutKey)
+        #expect(Preferences(defaults: defaults).captureLayout == .blocks)
+    }
+}
