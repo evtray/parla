@@ -68,6 +68,26 @@ private func outline(_ text: String) -> [String] {
     }
 }
 
+/// Cuántos bloques de texto (párrafo, título, ítem) tienen las mismas
+/// oraciones en el original y en el resultado: los que la vista intercalada
+/// empareja oración a oración. Con estructuras distintas, ninguno.
+private func sentenceMatches(_ source: String, _ result: String) -> (matched: Int, total: Int) {
+    func texts(_ text: String) -> [String] {
+        CardMarkdown.parse(text).compactMap { block in
+            switch block {
+            case .paragraph(let text), .heading(_, let text), .listItem(_, _, _, let text): text
+            case .table: nil
+            }
+        }
+    }
+    let sources = texts(source), results = texts(result)
+    guard sources.count == results.count else { return (0, sources.count) }
+    let matched = zip(sources, results).filter {
+        Interlinear.sentences($0).count == Interlinear.sentences($1).count
+    }.count
+    return (matched, sources.count)
+}
+
 /// La evaluación de capturas de siempre: manda cada imagen a la API.
 func evalCaptures(in path: String) async throws {
     guard let apiKey = ProcessInfo.processInfo.environment["PARLA_API_KEY"], !apiKey.isEmpty else {
@@ -101,6 +121,7 @@ func evalCaptures(in path: String) async throws {
 
     var hits = 0
     var apiErrors = 0
+    var sentenceTotals = (matched: 0, total: 0)
     for file in files {
         let name = file.lastPathComponent
         let expected = name.split(separator: "-").first.flatMap { CaptureKind(rawValue: String($0)) }
@@ -129,6 +150,14 @@ func evalCaptures(in path: String) async throws {
                 print("   vocab: " + card.vocab.map { "\($0.term) = \($0.meaning)" }
                     .joined(separator: " | "))
             }
+            // La vista intercalada: solo cuenta donde el prompt pide las
+            // mismas oraciones.
+            if card.kind == .understand || card.kind == .translate {
+                let sentences = sentenceMatches(card.source, card.result)
+                sentenceTotals.matched += sentences.matched
+                sentenceTotals.total += sentences.total
+                print("   oraciones: \(sentences.matched)/\(sentences.total) bloques casan")
+            }
             print("   caché leída: \(streamer.cacheReadTokens.map(String.init) ?? "?") tokens")
             if !ok { print("   stream: \(saveStream(of: name))") }
         } catch {
@@ -140,6 +169,7 @@ func evalCaptures(in path: String) async throws {
     }
     print("Acierto: \(hits)/\(files.count)"
           + (apiErrors > 0 ? " — \(apiErrors) sin respuesta válida de la API" : ""))
+    print("Oraciones: \(sentenceTotals.matched)/\(sentenceTotals.total) bloques casan")
 }
 
 let arguments = CommandLine.arguments

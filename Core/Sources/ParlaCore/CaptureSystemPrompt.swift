@@ -90,6 +90,12 @@ public enum CaptureSystemPrompt {
     negritas ni títulos que el original no tenga. why y vocab van siempre en
     texto plano.
 
+    En understand y translate, dentro de cada párrafo, título o ítem, target
+    tiene las mismas oraciones que source, en el mismo orden: una oración
+    traducida por cada oración del original. No juntes dos en una ni partas una
+    en dos. En correct sí puedes partir o juntar oraciones si la corrección lo
+    exige.
+
     EJEMPLOS
 
     Cada ejemplo describe lo que se ve en la captura y la tarjeta esperada.
@@ -137,9 +143,9 @@ public enum CaptureSystemPrompt {
     vocab: first = antes, primero
 
     Captura: una nota con el texto "Quedamos mañana a las diez para revisar
-    la propuesta, ¿te parece bien?"
+    la propuesta. ¿Te parece bien?"
     kind: translate
-    source: Quedamos mañana a las diez para revisar la propuesta, ¿te parece
+    source: Quedamos mañana a las diez para revisar la propuesta. ¿Te parece
     bien?
     target: Let's meet tomorrow at ten to go over the proposal. Does that
     work for you?
