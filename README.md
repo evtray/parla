@@ -213,6 +213,10 @@ Otras variables para probar sin ratón:
   se abre el menú emergente y basta pulsar Captura.
 - `PARLA_PROBE_AUDIO=1` lista los dispositivos de audio con su UID y comprueba
   que se puede escribir la salida del sistema (escribe la que ya está puesta).
+- `PARLA_PROBE_VOICES=1` dice qué voces ve Parla (cuántas, cuántas de Siri y
+  las de español) y, para cada voz inglesa o española mejorada o premium, si se
+  puede crear por su identificador y cuánto audio da. Dentro de la app no
+  aparecen las voces de Siri, aunque un script con `swift` sí las ve.
 - Una preferencia se puede cambiar para un solo arranque, sin tocar las
   guardadas, pasándola como argumento: `Parla -model claude-sonnet-5-5
   -inputDeviceUID <uid>`.

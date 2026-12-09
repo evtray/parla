@@ -81,7 +81,7 @@ final class Speaker {
         voice = Self.bestVoice(among: options, language: language)
             .flatMap { AVSpeechSynthesisVoice(identifier: $0.identifier) }
         engine.attach(player)
-        Log.audio.info("voz para «\(language)»: \(voice?.language ?? "ninguna")")
+        Log.audio.info("voz para «\(language)»: \(voice?.identifier ?? "ninguna")")
     }
 
     func say(_ text: String) {

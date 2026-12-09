@@ -27,11 +27,14 @@ proceso que las pide:
   crea y `write` da audio real;
 - en un binario compilado aparte, devuelve `nil`.
 
-Dentro de Parla aún no se sabe, porque el log solo dice el idioma de la voz y
-no cuál es. Si en Parla también da `nil`, hay un error hoy: `Speaker.bestVoice`
-elige Carmen (es-MX, calidad 2) para el español, la voz queda en `nil` y los
-subtítulos se leen con la voz por defecto del sistema, no con una en español.
-Lo primero de la implementación es comprobarlo en la app real (§4.4).
+Dentro de Parla, comprobado con `PARLA_PROBE_VOICES=1` el 2026-12-09:
+`speechVoices()` da 185 voces y **ninguna de Siri** (un script da 198, cinco de
+ellas de Siri). Así que Parla no puede usarlas y tampoco hay un error hoy:
+`Speaker.bestVoice` nunca ve a Carmen, y los subtítulos en español suenan con
+Paulina (`com.apple.voice.compact.es-MX.Paulina`). Zoe y Ava (Premium) y Ava
+(Enhanced) se crean por su identificador y dan audio con `write`. Para el
+español, la mejor voz que Parla puede usar es una compacta, hasta que Edwin
+descargue una mejorada o premium en español.
 
 Comprobado con un script aparte: Zoe (Premium) funciona con
 `write(_:toBufferCallback:toMarkerCallback:)`, que es lo que usa Parla. Entrega
@@ -189,8 +192,8 @@ texto completo y qué palabra suena en un instante dado.
 ### 4.4 Voces
 
 - **Primero, comprobar en Parla** si las voces de Siri se pueden crear (§1).
-  `Speaker` pasa a escribir en el log el identificador de la voz elegida, no
-  solo su idioma.
+  Hecho: dentro de Parla no aparecen. `Speaker` pasa a escribir en el log el
+  identificador de la voz elegida, no solo su idioma.
 - **Catálogo de voces** (nuevo, en la app): las voces de un idioma que se
   pueden usar de verdad. Quita las de broma (`isNoveltyVoice`) y las que
   `AVSpeechSynthesisVoice(identifier:)` no puede crear en este proceso. Nunca
