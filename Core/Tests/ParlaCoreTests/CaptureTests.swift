@@ -47,3 +47,17 @@ import Foundation
     // Si no, el modelo copia los saltos de línea visuales de una columna estrecha.
     #expect(CaptureSystemPrompt.text.contains("en una sola línea"))
 }
+
+@Test func elPromptPideLasMismasOracionesAlTraducir() {
+    // La vista intercalada empareja oración con oración: si el modelo junta
+    // o parte oraciones, el bloque cae al párrafo entero.
+    let text = CaptureSystemPrompt.text
+    #expect(text.contains("las mismas oraciones que source"))
+    #expect(text.contains("En understand, dentro de cada párrafo"))
+}
+
+@Test func enTranslateElInglesNaturalPuedePartirOraciones() {
+    // El inglés de translate es el que Edwin manda: si suena mejor partido,
+    // se parte, y la vista intercalada cae a ese párrafo entero.
+    #expect(CaptureSystemPrompt.text.contains("salvo que el inglés natural"))
+}

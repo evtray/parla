@@ -13,6 +13,8 @@ struct CaptureCardView: View {
     let onDismiss: () -> Void
 
     @State private var whyExpanded = false
+    /// Compartido por todas las capturas del panel: cambiarlo en una las cambia todas.
+    @AppStorage(Preferences.captureLayoutKey) private var layout: CaptureLayout = .blocks
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -30,8 +32,24 @@ struct CaptureCardView: View {
 
     // MARK: - Cabecera
 
-    /// Toda la franja pliega y despliega; los botones van aparte.
+    /// La franja de la izquierda pliega y despliega; los controles van aparte,
+    /// fuera del gesto: el selector es un control de AppKit y un toque suyo no
+    /// debe plegar la tarjeta.
     private var header: some View {
+        HStack(spacing: 8) {
+            foldArea
+            if presentation.isExpanded, let card = readyCard {
+                layoutPicker
+                HeaderButton(systemImage: "speaker.wave.2", help: "Escuchar el inglés") {
+                    onHear(card)
+                }
+            }
+            HeaderButton(systemImage: "xmark", help: "Quitar del panel (sigue en el historial)",
+                         action: onDismiss)
+        }
+    }
+
+    private var foldArea: some View {
         HStack(spacing: 8) {
             Image(systemName: "chevron.right")
                 .font(.caption2.weight(.bold))
@@ -43,13 +61,13 @@ struct CaptureCardView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize()
             if presentation.isExpanded {
-                time
-                Spacer(minLength: 8)
-                if let card = readyCard {
-                    HeaderButton(systemImage: "speaker.wave.2", help: "Escuchar el inglés") {
-                        onHear(card)
-                    }
+                // Con el selector, un título largo y la hora no caben a 320 pt:
+                // la hora es lo que sobra.
+                ViewThatFits(in: .horizontal) {
+                    time
+                    Color.clear.frame(width: 0, height: 0)
                 }
+                Spacer(minLength: 0)
             } else {
                 Text(presentation.foldedPreview)
                     .font(.caption)
@@ -58,8 +76,6 @@ struct CaptureCardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 time
             }
-            HeaderButton(systemImage: "xmark", help: "Quitar del panel (sigue en el historial)",
-                         action: onDismiss)
         }
         .contentShape(Rectangle())
         .onTapGesture {
@@ -68,6 +84,23 @@ struct CaptureCardView: View {
         .help(presentation.isExpanded ? "Plegar" : "Abrir")
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(presentation.isExpanded ? "Pliega la tarjeta" : "Abre la tarjeta")
+    }
+
+    /// Bloques | Intercalado, con iconos: con texto no cabe a 320 pt.
+    private var layoutPicker: some View {
+        Picker("Vista", selection: $layout) {
+            ForEach(CaptureLayout.allCases, id: \.self) { option in
+                Image(systemName: option.systemImage)
+                    .help(option.title)
+                    .accessibilityLabel(option.title)
+                    .tag(option)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .fixedSize()
+        .help("Bloques o intercalado")
     }
 
     private var title: String {
@@ -115,21 +148,21 @@ struct CaptureCardView: View {
 
     private func ready(_ card: CaptureCard) -> some View {
         let side = EnglishSide(origin: "screen", kind: card.kind.rawValue)
+        let pairs = layout == .interlinear
+            ? Interlinear.pair(source: card.source, result: card.result) : nil
         return VStack(alignment: .leading, spacing: 12) {
-            section("Original") {
-                MarkdownBlocks(blocks: CardMarkdown.parse(card.source),
-                               font: side.sourceIsEnglish ? Theme.english(.callout) : .callout)
-                    .foregroundStyle(.primary.opacity(0.75))
-            }
-
-            section(card.kind.resultTitle) {
-                result(card.result, isEnglish: side.resultIsEnglish)
-                    .padding(.leading, 12)
-                    .overlay(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 1)
-                            .fill(Theme.accent)
-                            .frame(width: 2)
-                    }
+            if let pairs {
+                InterlinearView(blocks: pairs,
+                                sourceIsEnglish: side.sourceIsEnglish,
+                                resultIsEnglish: side.resultIsEnglish)
+            } else {
+                if layout == .interlinear {
+                    Text("Esta captura no se puede intercalar: el original y la traducción no tienen la misma forma.")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                blocks(card, side: side)
             }
 
             if card.kind == .correct && card.why.isEmpty {
@@ -152,6 +185,26 @@ struct CaptureCardView: View {
             .fixedSize()
             .font(.caption)
             .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    /// El original entero y, debajo, el resultado entero.
+    @ViewBuilder
+    private func blocks(_ card: CaptureCard, side: EnglishSide) -> some View {
+        section("Original") {
+            MarkdownBlocks(blocks: CardMarkdown.parse(card.source),
+                           font: side.sourceIsEnglish ? Theme.english(.callout) : .callout)
+                .foregroundStyle(.primary.opacity(0.75))
+        }
+
+        section(card.kind.resultTitle) {
+            result(card.result, isEnglish: side.resultIsEnglish)
+                .padding(.leading, 12)
+                .overlay(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(Theme.accent)
+                        .frame(width: 2)
+                }
         }
     }
 

@@ -90,6 +90,13 @@ public enum CaptureSystemPrompt {
     negritas ni títulos que el original no tenga. why y vocab van siempre en
     texto plano.
 
+    En understand, dentro de cada párrafo, título o ítem, target tiene
+    las mismas oraciones que source, en el mismo orden: una oración traducida
+    por cada oración del original. No juntes dos en una ni partas una en dos.
+    En translate haz lo mismo salvo que el inglés natural pida partir una
+    oración larga o juntar dos cortas: manda la regla 3. En correct sí puedes
+    partir o juntar oraciones si la corrección lo exige.
+
     EJEMPLOS
 
     Cada ejemplo describe lo que se ve en la captura y la tarjeta esperada.
