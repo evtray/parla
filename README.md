@@ -105,6 +105,15 @@ la hora): un clic la abre otra vez, sin recorrer textos largos. El panel guarda
 las diez últimas capturas, además de las frases de voz. La ✕ de una tarjeta la
 quita del panel; sigue en el historial.
 
+El selector de la cabecera cambia entre **Bloques** (el original entero y,
+debajo, el resultado entero) e **Intercalado**: cada oración del original con
+su traducción justo debajo, también dentro de las listas y celda a celda en las
+tablas. La elección vale para todas las capturas del panel y se recuerda. Si en
+un párrafo el original y la traducción no tienen las mismas oraciones, ese
+párrafo se ve entero bajo entero; si no tienen la misma forma (otro número de
+ítems o de filas), la tarjeta se queda en Bloques y lo dice. Funciona también
+con las capturas anteriores: se empareja en el Mac, sin volver a llamar a la API.
+
 La primera vez macOS pide el permiso de **Grabación de pantalla**. Después de
 darlo hay que cerrar Parla y volver a abrirla. Como cada compilación firmada ad
 hoc es una app nueva para macOS, tras cada `make install` hay que volver a darlo.
