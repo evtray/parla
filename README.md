@@ -213,6 +213,9 @@ Otras variables para probar sin ratón:
   se abre el menú emergente y basta pulsar Captura.
 - `PARLA_PROBE_AUDIO=1` lista los dispositivos de audio con su UID y comprueba
   que se puede escribir la salida del sistema (escribe la que ya está puesta).
+- `PARLA_LISTEN_TEXT="…"` abre la ventana «Escuchar» con ese texto en inglés y
+  empieza a leerlo. Con `PARLA_LISTEN_MUTED=1` suena sin volumen: el log
+  (`escucha: …`) dice qué se sintetiza y cuándo termina.
 - `PARLA_PROBE_VOICES=1` dice qué voces ve Parla (cuántas, cuántas de Siri y
   las de español) y, para cada voz inglesa o española mejorada o premium, si se
   puede crear por su identificador y cuánto audio da. Dentro de la app no

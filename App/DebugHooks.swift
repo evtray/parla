@@ -16,8 +16,12 @@ enum DebugHooks {
     /// emergente, igual que un clic en el icono.
     /// `PARLA_APPEARANCE=dark` (o `light`): fuerza la apariencia de la app, para
     /// revisar los dos modos sin tocar los ajustes del sistema.
-    static func install() {
+    /// `PARLA_LISTEN_TEXT="…"` abre la ventana «Escuchar» con ese texto en
+    /// inglés, y `PARLA_LISTEN_MUTED=1` la deja sin volumen.
+    static func install(state: AppState) {
         let environment = ProcessInfo.processInfo.environment
+        if environment["PARLA_LISTEN_MUTED"] == "1" { state.listening.outputVolume = 0 }
+        if let text = environment["PARLA_LISTEN_TEXT"] { state.listen(to: text, language: "en") }
         if environment["PARLA_PROBE_AUDIO"] == "1" { probeAudio() }
         if environment["PARLA_PROBE_VOICES"] == "1" { probeVoices() }
         if environment["PARLA_PROBE_LIVE"] == "1" {

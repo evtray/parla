@@ -42,7 +42,7 @@ struct ParlaApp: App {
         if ProcessInfo.processInfo.environment["PARLA_AUTOSTART"] == "1" {
             Task { @MainActor in state.toggleListening() }
         }
-        Task { @MainActor in DebugHooks.install() }
+        Task { @MainActor in DebugHooks.install(state: state) }
         #endif
     }
 

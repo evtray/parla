@@ -37,8 +37,14 @@ final class AppState {
             if oldValue["es"] != voiceIDs["es"] {
                 subtitleSpeaker?.setVoice(identifier: voiceIDs["es"])
             }
+            listening.voiceID = voiceIDs[listening.language]
         }
     }
+    /// El reproductor de la ventana «Escuchar».
+    let listening = ListeningPlayer()
+    /// Cerrada mientras suena la ventana «Escuchar»: por altavoces, el modo Voz
+    /// oiría la voz en inglés y la convertiría en frases sin sentido.
+    let microphoneGate = MicrophoneGate()
     /// «Probar» en Ajustes: aparte, para no cortar los subtítulos.
     @ObservationIgnored private var previewSpeaker: Speaker?
     /// Crear cada voz para saber si se puede usar cuesta: una vez por arranque.
@@ -135,7 +141,10 @@ final class AppState {
                 AnyView(WelcomeView(state: self, onFinish: { [unowned self] in
                     self.windows.closeWelcome()
                 }))
-            })
+            },
+            listeningContent: { [unowned self] in AnyView(ListeningView(state: self)) },
+            onListeningClose: { [unowned self] in self.listening.stop() })
+        listening.onAudibleChange = { [microphoneGate] in microphoneGate.set(closed: $0) }
         setup.startObserving()
         Task { await setup.refresh() }
     }
@@ -220,7 +229,7 @@ final class AppState {
         showPanel()
 
         let engine = SpeechTranscriberEngine(
-            source: AudioCapture(preferredInputUID: inputDeviceUID),
+            source: AudioCapture(preferredInputUID: inputDeviceUID, gate: microphoneGate),
             locales: [Locale(identifier: "es-419"), Locale(identifier: "es-ES")])
         self.engine = engine
         let explainer = makeExplainer(apiKey: apiKey)
@@ -677,6 +686,15 @@ final class AppState {
         speaker.say(language == "es"
                     ? "Hola, así sueno cuando leo tus subtítulos."
                     : "Hi! This is how I sound when I read your captures.")
+    }
+
+    /// Abre la ventana «Escuchar» con `text` y empieza a leerlo desde el
+    /// principio. El idioma lo decide quien la abre.
+    func listen(to text: String, language: String) {
+        guard !text.allSatisfy(\.isWhitespace) else { return }
+        listening.load(text: text, language: language, voiceID: voiceIDs[language])
+        windows.showListening()
+        listening.play(from: 0)
     }
 
     /// «Escuchar»: lee el inglés de la tarjeta con una voz del Mac, sin red.
