@@ -9,11 +9,21 @@ import SwiftData
 enum Persistence {
     static let container: ModelContainer = {
         do {
+            // Un test alojado arranca la app de verdad: jamás debe abrir los
+            // datos reales del usuario.
+            if isRunningTests {
+                return try makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
+            }
             return try makeContainer()
         } catch {
             fatalError("No se pudo abrir la base de datos local: \(error)")
         }
     }()
+
+    /// Verdadero cuando la app corre como anfitriona de `make test-app`.
+    static var isRunningTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
 
     /// La única forma de abrir la base. Los tests de migración pasan por aquí
     /// para probar el mismo camino que la app.
