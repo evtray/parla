@@ -34,9 +34,12 @@ final class AudioCapture {
     private let preferredInputUID: String?
     /// El micro que se fijó a mano en el nodo de entrada, si se fijó alguno.
     private var forcedInputName: String?
+    /// Cerrada, el transcriptor recibe silencio: la ventana de escucha está sonando.
+    private let gate: MicrophoneGate?
 
-    init(preferredInputUID: String? = nil) {
+    init(preferredInputUID: String? = nil, gate: MicrophoneGate? = nil) {
         self.preferredInputUID = preferredInputUID
+        self.gate = gate
     }
 
     /// `false` si el motor lleva más de 3 s sin recibir audio.
@@ -106,6 +109,7 @@ final class AudioCapture {
         self.converter = converter
 
         let continuation = self.continuation
+        let gate = self.gate
 
         // CoreAudio invoca este bloque desde su hilo de tiempo real. Tiene que
         // ser @Sendable de forma explícita: si hereda el aislamiento @MainActor
@@ -114,6 +118,8 @@ final class AudioCapture {
         let tap: AVAudioNodeTapBlock = { @Sendable [weak self] buffer, _ in
             let rms = Self.rms(of: buffer)
             if let converted = AudioConversion.convert(buffer, to: outputFormat, using: converter) {
+                // Silencio y no descartarlo: el transcriptor espera audio continuo.
+                if gate?.isClosed == true { AudioConversion.silence(converted) }
                 continuation?.yield(AudioChunk(buffer: converted))
             }
             Task { @MainActor in
