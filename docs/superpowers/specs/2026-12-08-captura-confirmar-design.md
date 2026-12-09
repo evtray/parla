@@ -56,6 +56,8 @@ desaparezca sin que Edwin lo pida.
 - La barra no forma parte de la foto: la capa es una ventana de Parla y la foto
   ya excluye las ventanas de Parla; además se espera a que la capa se vaya.
 
+**También la lectura en vivo:** elige su recuadro con la misma capa, y Edwin pidió que confirme igual.
+
 **No cambia:** la capa solo cubre la pantalla del ratón; el atajo de prueba
 `PARLA_CAPTURE_FILE` se salta la selección; todo lo que pasa tras confirmar.
 

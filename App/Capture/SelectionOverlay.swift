@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Una capa sobre la pantalla del ratón para arrastrar un rectángulo. Existe
 /// porque `screencapture -i` no funciona dentro del sandbox (sonda de la Task 1).
@@ -6,7 +7,8 @@ import AppKit
 enum SelectionOverlay {
 
     /// El rectángulo en coordenadas globales de AppKit, o `nil` si el usuario
-    /// pulsó Esc o no arrastró.
+    /// canceló. Soltar el ratón no termina: el recuadro se confirma con Enter o
+    /// «Traducir», y arrastrar otra vez lo rehace.
     static func selectRegion() async -> CGRect? {
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
@@ -32,6 +34,8 @@ enum SelectionOverlay {
 final class OverlayWindow: NSWindow {
     private let finish: (CGRect?) -> Void
     private var finished = false
+    private var selection = RegionSelection()
+    private var bar: NSHostingView<ConfirmBar>?
 
     init(screen: NSScreen, finish: @escaping (CGRect?) -> Void) {
         self.finish = finish
@@ -46,14 +50,64 @@ final class OverlayWindow: NSWindow {
         // Con ARC, `true` haría que `close()` soltara una vez de más. Sin
         // retener la ventana en otro sitio, `orderOut` basta para que se libere.
         isReleasedWhenClosed = false
-        contentView = SelectionView { [weak self] rect in self?.complete(rect) }
+        contentView = SelectionView(
+            onStart: { [weak self] in self?.bar?.isHidden = true },
+            onEnd: { [weak self] rect in self?.dragEnded(rect) })
     }
 
     override var canBecomeKey: Bool { true }
 
+    /// Dónde está la barra de confirmar, en coordenadas de la capa; `nil` si no
+    /// está a la vista.
+    var confirmBarFrame: NSRect? {
+        guard let bar, !bar.isHidden else { return nil }
+        return bar.frame
+    }
+
     override func keyDown(with event: NSEvent) {
-        // 53 es Esc.
-        if event.keyCode == 53 { complete(nil) } else { super.keyDown(with: event) }
+        switch event.keyCode {
+        case 53: handle(selection.cancel())                    // Esc
+        case 36, 76: handle(selection.confirm())               // Return y Enter
+        default: super.keyDown(with: event)
+        }
+    }
+
+    /// El botón «Traducir».
+    func confirmFromBar() { handle(selection.confirm()) }
+
+    private func dragEnded(_ rect: CGRect?) {
+        handle(selection.dragEnded(rect))
+    }
+
+    private func handle(_ outcome: RegionSelection.Outcome) {
+        switch outcome {
+        case .keepOpen: showRegion()
+        case .finish(let rect): complete(rect)
+        }
+    }
+
+    /// El recuadro queda dibujado y la barra, junto a él.
+    private func showRegion() {
+        guard let view = contentView as? SelectionView else { return }
+        view.region = selection.region
+        guard let region = selection.region else {
+            bar?.isHidden = true
+            return
+        }
+        let bar = self.bar ?? makeBar(in: view)
+        let size = bar.fittingSize
+        let origin = RegionSelection.barOrigin(for: region, barSize: size, in: view.bounds)
+        bar.frame = NSRect(origin: origin, size: size)
+        bar.isHidden = false
+    }
+
+    private func makeBar(in view: NSView) -> NSHostingView<ConfirmBar> {
+        let bar = NSHostingView(rootView: ConfirmBar(
+            onConfirm: { [weak self] in self?.confirmFromBar() },
+            onCancel: { [weak self] in self.map { $0.handle($0.selection.cancel()) } }))
+        view.addSubview(bar)
+        self.bar = bar
+        return bar
     }
 
     private func complete(_ local: CGRect?) {
@@ -61,18 +115,23 @@ final class OverlayWindow: NSWindow {
         finished = true
         NSCursor.pop()
         orderOut(nil)
-        let global = local.map { convertToScreen($0) }
-        // Un clic sin arrastrar no es una región.
-        finish(global.flatMap { $0.width >= 4 && $0.height >= 4 ? $0 : nil })
+        finish(local.map { convertToScreen($0) })
     }
 }
 
 final class SelectionView: NSView {
+    private let onStart: () -> Void
     private let onEnd: (CGRect?) -> Void
     private var start: CGPoint?
     private var current: CGPoint?
 
-    init(onEnd: @escaping (CGRect?) -> Void) {
+    /// El recuadro elegido, que se sigue viendo hasta confirmar o rehacer.
+    var region: CGRect? {
+        didSet { needsDisplay = true }
+    }
+
+    init(onStart: @escaping () -> Void = {}, onEnd: @escaping (CGRect?) -> Void) {
+        self.onStart = onStart
         self.onEnd = onEnd
         super.init(frame: .zero)
     }
@@ -83,7 +142,7 @@ final class SelectionView: NSView {
     /// empieza el arrastre.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    private var selection: CGRect? {
+    private var dragging: CGRect? {
         guard let start, let current else { return nil }
         return CGRect(x: min(start.x, current.x), y: min(start.y, current.y),
                       width: abs(current.x - start.x), height: abs(current.y - start.y))
@@ -92,6 +151,7 @@ final class SelectionView: NSView {
     override func mouseDown(with event: NSEvent) {
         start = convert(event.locationInWindow, from: nil)
         current = start
+        onStart()
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -101,15 +161,20 @@ final class SelectionView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         current = convert(event.locationInWindow, from: nil)
-        onEnd(selection)
+        let rect = dragging
+        start = nil
+        current = nil
+        onEnd(rect)
+        needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let selection else { return }
+        // Mientras se arrastra se ve el recuadro nuevo; si no, el elegido.
+        guard let shown = dragging ?? region else { return }
         NSColor.clear.setFill()
-        selection.fill(using: .copy)
+        shown.fill(using: .copy)
         NSColor.white.setStroke()
-        let border = NSBezierPath(rect: selection)
+        let border = NSBezierPath(rect: shown)
         border.lineWidth = 1
         border.stroke()
     }
