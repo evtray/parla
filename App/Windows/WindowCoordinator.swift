@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Las ventanas de Estudio y de la bienvenida.
+/// Las ventanas de Estudio, de la bienvenida y de escucha.
 ///
 /// Son `NSWindow` con contenido SwiftUI y no escenas `Window`: el panel
 /// flotante también tiene que poder abrir Estudio, y fuera de las escenas de
@@ -13,16 +13,24 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     private let preferences: Preferences
     private let studioContent: @MainActor (StudioRouter) -> AnyView
     private let welcomeContent: @MainActor () -> AnyView
+    private let listeningContent: @MainActor () -> AnyView
+    private let onListeningClose: @MainActor () -> Void
     private var studio: NSWindow?
     private var welcome: NSWindow?
+    /// Una sola, reutilizada: abrirla con otro texto cambia el contenido.
+    private(set) var listening: NSWindow?
     private var terminationObserver: (any NSObjectProtocol)?
 
     init(preferences: Preferences = .shared,
          studioContent: @escaping @MainActor (StudioRouter) -> AnyView,
-         welcomeContent: @escaping @MainActor () -> AnyView) {
+         welcomeContent: @escaping @MainActor () -> AnyView,
+         listeningContent: @escaping @MainActor () -> AnyView = { AnyView(EmptyView()) },
+         onListeningClose: @escaping @MainActor () -> Void = {}) {
         self.preferences = preferences
         self.studioContent = studioContent
         self.welcomeContent = welcomeContent
+        self.listeningContent = listeningContent
+        self.onListeningClose = onListeningClose
         super.init()
         terminationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
@@ -50,6 +58,13 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
         bringToFront(window)
     }
 
+    /// La ventana «Escuchar». Normal, no flotante: recuerda su tamaño y posición.
+    func showListening() {
+        let window = listening ?? makeListeningWindow()
+        listening = window
+        bringToFront(window)
+    }
+
     func closeWelcome() {
         welcome?.close()
     }
@@ -68,8 +83,9 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow, window === welcome else { return }
-        welcomeDidClose()
+        guard let window = notification.object as? NSWindow else { return }
+        if window === welcome { welcomeDidClose() }
+        if window === listening { onListeningClose() }
     }
 
     /// Parla vive en la barra de menús y nunca es la app activa: sin activarla,
@@ -90,6 +106,18 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.setContentSize(NSSize(width: 860, height: 600))
         window.center()
+        return window
+    }
+
+    private func makeListeningWindow() -> NSWindow {
+        let window = NSWindow(contentViewController: NSHostingController(rootView: listeningContent()))
+        window.title = "Escuchar"
+        window.isReleasedWhenClosed = false
+        window.setContentSize(NSSize(width: 560, height: 420))
+        window.center()
+        // Después de centrarla: si hay un marco guardado, gana.
+        window.setFrameAutosaveName("Escuchar")
+        window.delegate = self
         return window
     }
 

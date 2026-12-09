@@ -98,6 +98,13 @@ decide qué hacer con lo que ve:
 Si se equivoca de caso, «¿No era eso?» en la tarjeta vuelve a mandar la misma
 imagen con el caso que elijas.
 
+La tarjeta enseña el **original** y el resultado en dos bloques; el porqué va
+plegado debajo, con cuántas explicaciones trae. La captura nueva llega abierta
+y las anteriores se pliegan en una línea (el caso, el principio del original y
+la hora): un clic la abre otra vez, sin recorrer textos largos. El panel guarda
+las diez últimas capturas, además de las frases de voz. La ✕ de una tarjeta la
+quita del panel; sigue en el historial.
+
 La primera vez macOS pide el permiso de **Grabación de pantalla**. Después de
 darlo hay que cerrar Parla y volver a abrirla. Como cada compilación firmada ad
 hoc es una app nueva para macOS, tras cada `make install` hay que volver a darlo.
@@ -105,6 +112,27 @@ hoc es una app nueva para macOS, tras cada `make install` hay que volver a darlo
 La selección es una capa propia, no la de ⌘⇧4: dentro del sandbox,
 `screencapture -i` termina sin mostrar la cruz. La región se captura con
 ScreenCaptureKit.
+
+### Escuchar
+
+🔊 en la tarjeta de una captura abre la ventana **Escuchar** con su inglés y
+empieza a leerlo, con la palabra que suena resaltada. Sirve para practicar un
+texto de oído:
+
+- **Un clic** empieza a leer desde esa oración.
+- **Seleccionar** unas palabras (arrastrando, o con doble clic en una) lee solo
+  la selección.
+- **⏮ / ⏭**, o **← / →**, van por oraciones; ⏮ repite la oración si ya lleva
+  un rato sonando. **Espacio** pausa y reanuda.
+- **🔁** repite sin parar la selección, o la oración que suena, con una pausa
+  corta entre vueltas.
+- **Velocidad** de 0.5× a 2×; se recuerda. A 0.5× suena a ~0.56×: las voces de
+  Apple no van más despacio.
+- **La voz** se elige en Ajustes › Voz (también desde la ventana). Las premium
+  como Zoe suenan mucho mejor.
+
+También se abre desde el historial: clic derecho en una fila › Escuchar. Si el
+modo Voz está encendido, no oye la ventana mientras suena.
 
 ### Subtítulos de lo que suena
 
@@ -117,9 +145,9 @@ frase en cuanto termina.
 - **Va al día:** mientras la voz habla, espera como mucho una frase, la más
   reciente. En una conversación rápida se salta alguna, que sigue en la banda y
   en el historial.
-- **La voz** es la mejor voz latinoamericana de tu Mac. Las «mejoradas» suenan
-  más naturales y se descargan gratis en Ajustes del Sistema › Accesibilidad ›
-  Contenido leído. Se apaga en Ajustes › Subtítulos.
+- **La voz** es la que elijas en Ajustes › Voz › Español; en «Automática», la
+  mejor latinoamericana de tu Mac. Las mejoradas y premium suenan más naturales
+  y se descargan gratis desde ese mismo ajuste. Se apaga en Ajustes › Subtítulos.
 - **Traduce cualquier voz que suene:** un video, una llamada o una canción. Para
   que no lo haga, apágalo con ⌃⌥S.
 
@@ -206,6 +234,13 @@ Otras variables para probar sin ratón:
   se abre el menú emergente y basta pulsar Captura.
 - `PARLA_PROBE_AUDIO=1` lista los dispositivos de audio con su UID y comprueba
   que se puede escribir la salida del sistema (escribe la que ya está puesta).
+- `PARLA_LISTEN_TEXT="…"` abre la ventana «Escuchar» con ese texto en inglés y
+  empieza a leerlo. Con `PARLA_LISTEN_MUTED=1` suena sin volumen: el log
+  (`escucha: …`) dice qué se sintetiza y cuándo termina.
+- `PARLA_PROBE_VOICES=1` dice qué voces ve Parla (cuántas, cuántas de Siri y
+  las de español) y, para cada voz inglesa o española mejorada o premium, si se
+  puede crear por su identificador y cuánto audio da. Dentro de la app no
+  aparecen las voces de Siri, aunque un script con `swift` sí las ve.
 - Una preferencia se puede cambiar para un solo arranque, sin tocar las
   guardadas, pasándola como argumento: `Parla -model claude-sonnet-5-5
   -inputDeviceUID <uid>`.

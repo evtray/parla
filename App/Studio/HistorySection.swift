@@ -4,6 +4,8 @@ import SwiftData
 import ParlaCore
 
 struct HistorySection: View {
+    /// «Escuchar»: abre la ventana con el inglés de la fila.
+    let onHear: (StoredCard) -> Void
     @Environment(\.modelContext) private var context
     @Query(sort: \StoredCard.createdAt, order: .reverse) private var cards: [StoredCard]
     @State private var search = ""
@@ -35,6 +37,7 @@ struct HistorySection: View {
                 List(filtered) { card in
                     HistoryRow(card: card) { toggleFavorite(card) }
                         .contextMenu {
+                            Button("Escuchar") { onHear(card) }
                             Button("Copiar el inglés") { copyEnglish(card) }
                             Divider()
                             Button("Borrar…", role: .destructive) { pendingDeletion = card }

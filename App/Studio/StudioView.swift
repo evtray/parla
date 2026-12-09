@@ -27,7 +27,7 @@ struct StudioView: View {
             VStack(spacing: 0) {
                 SetupBanner(setup: state.setup) { router.section = .settings }
                 switch router.section {
-                case .history: HistorySection()
+                case .history: HistorySection(onHear: { state.hear($0) })
                 case .notebooks: NotebooksSection(store: state.live.notebooks)
                 case .settings: SettingsSection(state: state)
                 }

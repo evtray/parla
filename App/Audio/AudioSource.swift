@@ -41,6 +41,25 @@ enum AudioConversion {
         return error == nil && output.frameLength > 0 ? output : nil
     }
 
+    /// Pone a cero las muestras sin cambiar la longitud: con la puerta del
+    /// micro cerrada, el transcriptor recibe silencio y su línea de tiempo
+    /// sigue continua.
+    nonisolated static func silence(_ buffer: AVAudioPCMBuffer) {
+        // Intercalado, un solo puntero con las muestras de todos los canales.
+        let interleaved = buffer.format.isInterleaved
+        let channelCount = Int(buffer.format.channelCount)
+        let samples = Int(buffer.frameLength) * (interleaved ? channelCount : 1)
+        for channel in 0..<(interleaved ? 1 : channelCount) {
+            if let data = buffer.floatChannelData?[channel] {
+                data.update(repeating: 0, count: samples)
+            } else if let data = buffer.int16ChannelData?[channel] {
+                data.update(repeating: 0, count: samples)
+            } else if let data = buffer.int32ChannelData?[channel] {
+                data.update(repeating: 0, count: samples)
+            }
+        }
+    }
+
     /// Lo que entrega ScreenCaptureKit, como buffer de AVFAudio.
     nonisolated static func pcmBuffer(from sampleBuffer: CMSampleBuffer) -> AVAudioPCMBuffer? {
         guard let description = CMSampleBufferGetFormatDescription(sampleBuffer) else { return nil }

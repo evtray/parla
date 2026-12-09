@@ -19,6 +19,20 @@ final class Speaker {
         let quality: Int
         /// Las de broma del sistema: Bells, Boing, Bad News…
         var isNovelty = false
+        /// El nombre del sistema: «Zoe (Premium)», «Samantha».
+        var name = ""
+        /// `AVSpeechSynthesisVoice(identifier:)` la puede crear en este proceso.
+        var isUsable = true
+    }
+
+    /// El acento que se prefiere en cada idioma: en español el
+    /// latinoamericano (cualquiera menos es-ES), en inglés el estadounidense.
+    nonisolated static func prefersAccent(_ voice: VoiceOption, language: String) -> Bool {
+        switch language {
+        case "es": voice.language != "es-ES"
+        case "en": voice.language == "en-US"
+        default: true
+        }
     }
 
     /// Una voz de `language` (código de dos letras). En español, el acento
@@ -26,25 +40,18 @@ final class Speaker {
     /// estadounidense. Dentro del acento, las voces estándar de Apple antes que
     /// las de efecto (`eloquence`: Eddy, Flo, Grandma…, que suenan robóticas) y
     /// las de broma, luego la mejor calidad y, a igualdad, las modernas antes
-    /// que las MacinTalk antiguas.
+    /// que las MacinTalk antiguas. Nunca una que este proceso no pueda crear.
     nonisolated static func bestVoice(among voices: [VoiceOption],
                                       language: String = "es") -> VoiceOption? {
-        func preferredAccent(_ voice: VoiceOption) -> Bool {
-            switch language {
-            case "es": voice.language != "es-ES"
-            case "en": voice.language == "en-US"
-            default: true
-            }
-        }
         func rank(_ voice: VoiceOption) -> (Int, Int, Int, Int) {
-            (preferredAccent(voice) ? 1 : 0,
+            (prefersAccent(voice, language: language) ? 1 : 0,
              voice.isNovelty || voice.identifier.contains(".eloquence.") ? 0 : 1,
              voice.quality,
              // Las MacinTalk de antes (Fred, Ralph, Kathy…) suenan más robóticas.
              voice.identifier.hasPrefix("com.apple.speech.synthesis.voice.") ? 0 : 1)
         }
         return voices
-            .filter { $0.language.hasPrefix(language) }
+            .filter { $0.language.hasPrefix(language) && $0.isUsable }
             .max { a, b in
                 // A igualdad, la de identificador menor, para que la elección
                 // no dependa del orden en que el sistema las lista.
@@ -55,7 +62,7 @@ final class Speaker {
     private let synthesizer = AVSpeechSynthesizer()
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
-    private let voice: AVSpeechSynthesisVoice?
+    private var voice: AVSpeechSynthesisVoice?
     private var queue = SpeechQueue()
     private var connectedFormat: AVAudioFormat?
     /// Cambia al callar: descarta lo que llegue de una frase cortada.
@@ -71,17 +78,20 @@ final class Speaker {
 
     let language: String
 
-    init(language: String = "es") {
+    /// `voiceID`: la voz elegida en Ajustes; `nil`, o una que ya no está, es
+    /// la automática.
+    init(language: String = "es", voiceID: String? = nil) {
         self.language = language
-        let options = AVSpeechSynthesisVoice.speechVoices().map {
-            VoiceOption(identifier: $0.identifier, language: $0.language,
-                        quality: $0.quality.rawValue,
-                        isNovelty: $0.voiceTraits.contains(.isNoveltyVoice))
-        }
-        voice = Self.bestVoice(among: options, language: language)
-            .flatMap { AVSpeechSynthesisVoice(identifier: $0.identifier) }
         engine.attach(player)
-        Log.audio.info("voz para «\(language)»: \(voice?.language ?? "ninguna")")
+        setVoice(identifier: voiceID)
+    }
+
+    /// Cambia la voz. Vale desde la siguiente frase: la que suena acaba con la de antes.
+    func setVoice(identifier: String?) {
+        voice = VoiceCatalog.resolve(savedID: identifier, language: language,
+                                     among: VoiceCatalog.current())
+            .flatMap { AVSpeechSynthesisVoice(identifier: $0.identifier) }
+        Log.audio.info("voz para «\(language)»: \(voice?.identifier ?? "ninguna")")
     }
 
     func say(_ text: String) {

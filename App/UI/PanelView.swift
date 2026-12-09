@@ -73,7 +73,8 @@ struct PanelView: View {
                         CaptureCardView(presentation: card,
                                         onRetry: { state.retry(card) },
                                         onReclassify: { state.reclassify(card, as: $0) },
-                                        onHear: { state.hear($0) })
+                                        onHear: { state.hear($0) },
+                                        onDismiss: { state.dismissCard(card) })
                     } else {
                         CardView(presentation: card) { state.retry(card) }
                     }

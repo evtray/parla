@@ -40,3 +40,25 @@ private func presentation(_ text: String, at seconds: TimeInterval) -> CardPrese
     #expect(AppState.mostRecent([voice, capture, older]).map(\.id)
             == [capture.id, voice.id, older.id])
 }
+
+@MainActor
+private func capture(at seconds: TimeInterval) -> CardPresentation {
+    CardPresentation(capture: Capture(imageData: Data(), mediaType: "image/png",
+                                      capturedAt: Date(timeIntervalSince1970: seconds)))
+}
+
+@Test @MainActor func lasCapturasSeQuedanHastaDiez() {
+    // Plegadas ocupan una línea: el panel guarda más para poder volver a ellas.
+    let cards = (1...12).map { capture(at: TimeInterval($0)) }
+    let visible = AppState.mostRecent(cards)
+    #expect(visible.count == 10)
+    #expect(visible.first?.id == cards.last?.id)
+}
+
+@Test @MainActor func laVozSigueEnTresAunqueHayaCapturas() {
+    let voice = (1...5).map { presentation("f\($0)", at: TimeInterval($0)) }
+    let captures = (6...9).map { capture(at: TimeInterval($0)) }
+    let visible = AppState.mostRecent(voice + captures)
+    #expect(visible.filter { $0.capture == nil }.map(\.utterance?.text) == ["f5", "f4", "f3"])
+    #expect(visible.filter { $0.capture != nil }.count == 4)
+}

@@ -21,6 +21,16 @@ extension CaptureKind {
         }
     }
 
+    /// El nombre del bloque del resultado en la tarjeta abierta.
+    var resultTitle: String {
+        switch self {
+        case .understand: "Traducción"
+        case .correct:    "Corregido"
+        case .translate:  "En inglés"
+        case .skip:       ""
+        }
+    }
+
     /// Lo que ofrece «¿No era eso?». `skip` no se ofrece nunca.
     var menuLabel: String {
         switch self {

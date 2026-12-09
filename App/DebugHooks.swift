@@ -2,8 +2,10 @@
 // entorno que no deben existir en la app que se distribuye.
 #if DEBUG
 import AppKit
+import AVFoundation
 import CoreMedia
 @preconcurrency import ScreenCaptureKit
+import Synchronization
 
 /// Afordancias de desarrollo para ejercitar la interfaz desde la terminal, donde
 /// no se puede hacer clic. Solo actúan si su variable de entorno está puesta.
@@ -14,9 +16,14 @@ enum DebugHooks {
     /// emergente, igual que un clic en el icono.
     /// `PARLA_APPEARANCE=dark` (o `light`): fuerza la apariencia de la app, para
     /// revisar los dos modos sin tocar los ajustes del sistema.
-    static func install() {
+    /// `PARLA_LISTEN_TEXT="…"` abre la ventana «Escuchar» con ese texto en
+    /// inglés, y `PARLA_LISTEN_MUTED=1` la deja sin volumen.
+    static func install(state: AppState) {
         let environment = ProcessInfo.processInfo.environment
+        if environment["PARLA_LISTEN_MUTED"] == "1" { state.listening.outputVolume = 0 }
+        if let text = environment["PARLA_LISTEN_TEXT"] { state.listen(to: text, language: "en") }
         if environment["PARLA_PROBE_AUDIO"] == "1" { probeAudio() }
+        if environment["PARLA_PROBE_VOICES"] == "1" { probeVoices() }
         if environment["PARLA_PROBE_LIVE"] == "1" {
             probeLive(bundleID: environment["PARLA_PROBE_BUNDLE"])
         }
@@ -68,6 +75,67 @@ enum DebugHooks {
         }
         Log.audio.info("hook: escribir la salida del sistema → OSStatus "
             + "\(AudioDevices.setDefaultOutput(output))")
+    }
+
+    /// `PARLA_PROBE_VOICES=1`: para cada voz inglesa o española mejorada,
+    /// premium o de Siri, dice si este proceso la puede crear por su
+    /// identificador y cuántos frames da `write` con ella. Fuera de Parla, las
+    /// de Siri se crean en un script y no en un binario compilado.
+    private static func probeVoices() {
+        let candidates = AVSpeechSynthesisVoice.speechVoices().filter {
+            ($0.language.hasPrefix("en") || $0.language.hasPrefix("es"))
+                && ($0.quality.rawValue >= 2 || $0.identifier.hasPrefix("com.apple.siri."))
+        }
+        let all = AVSpeechSynthesisVoice.speechVoices()
+        Log.audio.info("sonda de voces: \(all.count) voces, "
+            + "\(all.filter { $0.identifier.hasPrefix("com.apple.siri.") }.count) de Siri, "
+            + "español: \(all.filter { $0.language.hasPrefix("es") }.map(\.identifier))")
+        let synthesizer = AVSpeechSynthesizer()
+        Task { @MainActor in
+            for candidate in candidates {
+                let voice = AVSpeechSynthesisVoice(identifier: candidate.identifier)
+                var frames = 0
+                if let voice {
+                    frames = await framesWritten(
+                        candidate.language.hasPrefix("es") ? "Hola." : "Hello.",
+                        voice: voice, synthesizer: synthesizer)
+                }
+                Log.audio.info("sonda de voces: \(candidate.identifier) "
+                    + "creable=\(voice != nil) frames=\(frames)")
+            }
+            Log.audio.info("sonda de voces: fin")
+        }
+    }
+
+    /// Los frames que da `write`, contados hasta el buffer vacío que marca el
+    /// final, con un tope de 10 s por si nunca llega.
+    private static func framesWritten(_ text: String, voice: AVSpeechSynthesisVoice,
+                                      synthesizer: AVSpeechSynthesizer) async -> Int {
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = voice
+        let count = FrameCount()
+        return await withCheckedContinuation { continuation in
+            count.continuation.withLock { $0 = continuation }
+            synthesizer.write(utterance) { @Sendable buffer in
+                let frames = Int((buffer as? AVAudioPCMBuffer)?.frameLength ?? 0)
+                if frames == 0 { count.finish() } else { count.frames.withLock { $0 += frames } }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(10))
+                count.finish()
+            }
+        }
+    }
+
+    private final class FrameCount: Sendable {
+        let frames = Mutex(0)
+        let continuation = Mutex<CheckedContinuation<Int, Never>?>(nil)
+
+        /// Solo la primera llamada responde: el final o el tope, lo que llegue antes.
+        func finish() {
+            let total = frames.withLock { $0 }
+            continuation.withLock { $0.take() }?.resume(returning: total)
+        }
     }
 
     /// `PARLA_PROBE_LIVE=1 PARLA_PROBE_BUNDLE=<id>`: las sondas 2, 3 y 5 de la

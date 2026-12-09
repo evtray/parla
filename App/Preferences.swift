@@ -22,6 +22,8 @@ struct Preferences: @unchecked Sendable {
         static let readsSubtitlesAloud = "readsSubtitlesAloud"
         static let hasSeenWelcome = "hasSeenWelcome"
         static let screenRecordingRequested = "screenRecordingRequested"
+        static let voiceIDs = "voiceIDs"
+        static let listeningSpeed = "listeningSpeed"
     }
 
     var translationMode: TranslationMode {
@@ -114,5 +116,22 @@ struct Preferences: @unchecked Sendable {
     var screenRecordingRequested: Bool {
         get { defaults.bool(forKey: Key.screenRecordingRequested) }
         nonmutating set { defaults.set(newValue, forKey: Key.screenRecordingRequested) }
+    }
+
+    /// La voz elegida para cada idioma (código de dos letras). Sin entrada es
+    /// «Automática».
+    var voiceIDs: [String: String] {
+        get { defaults.dictionary(forKey: Key.voiceIDs) as? [String: String] ?? [:] }
+        nonmutating set { defaults.set(newValue, forKey: Key.voiceIDs) }
+    }
+
+    /// La velocidad de la ventana de escucha. Una guardada que ya no es un
+    /// paso cae a 1×.
+    var listeningSpeed: ListeningSpeed {
+        get {
+            (defaults.object(forKey: Key.listeningSpeed) as? Double)
+                .flatMap(ListeningSpeed.init(rawValue:)) ?? .x100
+        }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Key.listeningSpeed) }
     }
 }

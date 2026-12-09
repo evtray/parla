@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import Foundation
 import Observation
@@ -24,9 +25,30 @@ final class AppState {
     @ObservationIgnored private var subtitleTask: Task<Void, Never>?
     @ObservationIgnored private var subtitleEngine: SpeechTranscriberEngine?
     @ObservationIgnored private var subtitleSpeaker: Speaker?
-    /// Aparte del de los subtítulos: cada uno tiene la voz de su idioma, y
-    /// escuchar una captura no corta lo que estén leyendo.
-    @ObservationIgnored private var captureSpeaker: Speaker?
+
+    /// La voz elegida para cada idioma (código de dos letras); sin entrada,
+    /// la automática. Se persiste, y la de español vale desde la siguiente
+    /// frase de los subtítulos.
+    var voiceIDs: [String: String] = Preferences.shared.voiceIDs {
+        didSet {
+            Preferences.shared.voiceIDs = voiceIDs
+            if oldValue["es"] != voiceIDs["es"] {
+                subtitleSpeaker?.setVoice(identifier: voiceIDs["es"])
+            }
+            listening.voiceID = voiceIDs[listening.language]
+        }
+    }
+    /// El reproductor de la ventana «Escuchar».
+    let listening = ListeningPlayer()
+    /// Cerrada mientras suena la ventana «Escuchar»: por altavoces, el modo Voz
+    /// oiría la voz en inglés y la convertiría en frases sin sentido.
+    let microphoneGate = MicrophoneGate()
+    /// «Probar» en Ajustes: aparte, para no cortar los subtítulos.
+    @ObservationIgnored private var previewSpeaker: Speaker?
+    /// Sube cuando el sistema avisa de que cambiaron las voces (una descargada
+    /// con «Descargar más voces…»): los selectores las vuelven a leer.
+    private(set) var voicesVersion = 0
+    @ObservationIgnored private var voicesObserver: (any NSObjectProtocol)?
 
     /// Se persiste al cambiarlo. Apagarla calla lo que esté sonando.
     var readsSubtitlesAloud: Bool = Preferences.shared.readsSubtitlesAloud {
@@ -119,7 +141,15 @@ final class AppState {
                 AnyView(WelcomeView(state: self, onFinish: { [unowned self] in
                     self.windows.closeWelcome()
                 }))
-            })
+            },
+            listeningContent: { [unowned self] in AnyView(ListeningView(state: self)) },
+            onListeningClose: { [unowned self] in self.listening.stop() })
+        listening.onAudibleChange = { [microphoneGate] in microphoneGate.set(closed: $0) }
+        voicesObserver = NotificationCenter.default.addObserver(
+            forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification, object: nil, queue: nil
+        ) { [weak self] _ in
+            Task { @MainActor in self?.voicesVersion += 1 }
+        }
         setup.startObserving()
         Task { await setup.refresh() }
     }
@@ -160,9 +190,16 @@ final class AppState {
     ///
     /// La nueva entra arriba, pegada al texto en vivo, para no tener que buscar
     /// con la vista dónde apareció.
+    ///
+    /// Las capturas tienen su propio tope, más alto: las anteriores van
+    /// plegadas en una línea y el panel sirve para volver a ellas.
     static func mostRecent(_ cards: [CardPresentation],
-                           limit: Int = 3) -> [CardPresentation] {
-        Array(cards.sorted { $0.date > $1.date }.prefix(limit))
+                           limit: Int = 3,
+                           captureLimit: Int = 10) -> [CardPresentation] {
+        let sorted = cards.sorted { $0.date > $1.date }
+        let voice = sorted.filter { $0.capture == nil }.prefix(limit)
+        let captures = sorted.filter { $0.capture != nil }.prefix(captureLimit)
+        return (voice + captures).sorted { $0.date > $1.date }
     }
 
     /// No opcional a propósito: un store ausente perdía tarjetas en silencio.
@@ -197,7 +234,7 @@ final class AppState {
         showPanel()
 
         let engine = SpeechTranscriberEngine(
-            source: AudioCapture(preferredInputUID: inputDeviceUID),
+            source: AudioCapture(preferredInputUID: inputDeviceUID, gate: microphoneGate),
             locales: [Locale(identifier: "es-419"), Locale(identifier: "es-ES")])
         self.engine = engine
         let explainer = makeExplainer(apiKey: apiKey)
@@ -488,7 +525,7 @@ final class AppState {
             }
             Log.pipeline.info("subtítulos encendidos")
 
-            let speaker = Speaker()
+            let speaker = Speaker(language: "es", voiceID: voiceIDs["es"])
             subtitleSpeaker = speaker
             let pipeline = SubtitlePipeline(transcriber: engine, translator: LiveTranslator())
             for await output in pipeline.outputs {
@@ -594,9 +631,7 @@ final class AppState {
 
             let presentation = CardPresentation(capture: Capture(
                 imageData: prepared.data, mediaType: prepared.mediaType, capturedAt: Date()))
-            cards.append(presentation)
-            trimCards()
-            showPanel()
+            present(capture: presentation)
             sendCapture(presentation, apiKey: apiKey)
         }
     }
@@ -613,6 +648,22 @@ final class AppState {
         return try await capturer.captureRegion()
     }
 
+    /// Pone una captura nueva en el panel: llega abierta y pliega las demás.
+    func present(capture presentation: CardPresentation) {
+        for card in cards where card.capture != nil { card.isExpanded = false }
+        presentation.isExpanded = true
+        cards.append(presentation)
+        trimCards()
+        showPanel()
+    }
+
+    /// ✕ de una tarjeta: sale del panel, no del historial. Sin nada que leer,
+    /// el panel se cierra, como al descartar la cola.
+    func dismissCard(_ presentation: CardPresentation) {
+        cards.removeAll { $0.id == presentation.id }
+        if !isListening, cards.isEmpty, pending.isEmpty { hidePanel() }
+    }
+
     /// «¿No era eso?»: la misma imagen, con el caso que el usuario eligió.
     func reclassify(_ presentation: CardPresentation, as kind: CaptureKind) {
         guard let apiKey = KeychainStore.shared.apiKey else { return }
@@ -620,17 +671,52 @@ final class AppState {
         sendCapture(presentation, apiKey: apiKey)
     }
 
-    /// «Escuchar»: lee el inglés de la tarjeta con una voz del Mac, sin red.
-    /// Pulsarlo otra vez empieza de nuevo en lugar de encolar.
+    /// `nil` vuelve a la automática.
+    func setVoiceID(_ id: String?, for language: String) {
+        voiceIDs[language] = id
+    }
+
+    /// Las voces de `language` que se pueden usar, para los selectores.
+    func voiceOptions(for language: String) -> [Speaker.VoiceOption] {
+        _ = voicesVersion
+        return VoiceCatalog.voices(for: language, among: VoiceCatalog.current())
+    }
+
+    /// «Probar»: una frase corta con la voz elegida para `language`.
+    func previewVoice(language: String) {
+        previewSpeaker?.stop()
+        let speaker = Speaker(language: language, voiceID: voiceIDs[language])
+        previewSpeaker = speaker
+        speaker.say(language == "es"
+                    ? "Hola, así sueno cuando leo tus subtítulos."
+                    : "Hi! This is how I sound when I read your captures.")
+    }
+
+    /// Abre la ventana «Escuchar» con `text` y empieza a leerlo desde el
+    /// principio. El idioma lo decide quien la abre.
+    func listen(to text: String, language: String) {
+        guard !text.allSatisfy(\.isWhitespace) else { return }
+        listening.load(text: text, language: language, voiceID: voiceIDs[language])
+        windows.showListening()
+        listening.play(from: 0)
+    }
+
+    /// 🔊 de una captura: abre «Escuchar» con su inglés, con una voz del Mac,
+    /// sin red. No corta lo que estén leyendo los subtítulos.
     func hear(_ card: CaptureCard) {
         let text = card.spokenText
-        guard !text.isEmpty else { return }
-        let language = Speaker.language(of: text)
-        captureSpeaker?.stop()
-        if captureSpeaker?.language != language {
-            captureSpeaker = Speaker(language: language)
-        }
-        captureSpeaker?.say(text)
+        listen(to: text, language: ListeningLanguage.language(
+            origin: "screen", kind: card.kind.rawValue, text: text,
+            hasVoices: VoiceCatalog.hasVoices))
+    }
+
+    /// «Escuchar» en el historial: vale para cualquier fila, porque la voz y
+    /// los subtítulos también tienen un lado en inglés.
+    func hear(_ card: StoredCard) {
+        let text = card.plainEnglishText
+        listen(to: text, language: ListeningLanguage.language(
+            origin: card.origin, kind: card.kind, text: text,
+            hasVoices: VoiceCatalog.hasVoices))
     }
 
     private func sendCapture(_ presentation: CardPresentation, apiKey: String) {
