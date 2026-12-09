@@ -1,3 +1,4 @@
+import AppKit
 import CoreAudio
 import SwiftUI
 import ParlaCore
@@ -26,6 +27,33 @@ struct SettingsSection: View {
     private var systemOutput: Binding<AudioDeviceID?> {
         Binding(get: { state.audioDevices.defaultOutputID },
                 set: { if let id = $0 { state.audioDevices.selectOutput(id) } })
+    }
+
+    /// Accesibilidad › las voces que leen («Read & Speak» en macOS 27, antes
+    /// «Contenido leído»): comprobado con `open` que abre ese panel.
+    private static let spokenContentURL = URL(
+        string: "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?SpokenContent")!
+
+    /// Un selector de voz con «Automática» y su botón «Probar». Una voz guardada
+    /// que ya no está se ve como «Automática», que es lo que suena.
+    private func voicePicker(_ title: String, language: String) -> some View {
+        let options = state.voiceOptions(for: language)
+        let selection = Binding<String?>(
+            get: {
+                state.voiceIDs[language].flatMap { id in
+                    options.contains { $0.identifier == id } ? id : nil
+                }
+            },
+            set: { state.setVoiceID($0, for: language) })
+        return HStack {
+            Picker(title, selection: selection) {
+                Text("Automática").tag(String?.none)
+                ForEach(options, id: \.identifier) { voice in
+                    Text(VoiceCatalog.label(for: voice)).tag(Optional(voice.identifier))
+                }
+            }
+            Button("Probar") { state.previewVoice(language: language) }
+        }
     }
 
     var body: some View {
@@ -110,14 +138,19 @@ struct SettingsSection: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Section("Subtítulos") {
-                Toggle("Leer la traducción en voz alta", isOn: $state.readsSubtitlesAloud)
-                Text("Usa una voz en español de tu Mac. Las voces «mejoradas» suenan más "
-                     + "naturales y se descargan gratis en Ajustes del Sistema › "
-                     + "Accesibilidad › Contenido leído.")
+            Section("Voz") {
+                voicePicker("Inglés", language: "en")
+                voicePicker("Español (subtítulos)", language: "es")
+                Text("Las voces premium y mejoradas suenan más naturales. Se descargan "
+                     + "gratis en Ajustes del Sistema › Accesibilidad, en el apartado "
+                     + "de las voces que leen.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                Button("Descargar más voces…") { NSWorkspace.shared.open(Self.spokenContentURL) }
+            }
+            Section("Subtítulos") {
+                Toggle("Leer la traducción en voz alta", isOn: $state.readsSubtitlesAloud)
             }
             Section("Atajo") {
                 KeyboardShortcuts.Recorder("Encender y apagar la escucha:",

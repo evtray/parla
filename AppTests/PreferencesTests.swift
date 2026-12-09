@@ -139,3 +139,28 @@ private func withScratchDefaults(_ body: (UserDefaults) throws -> Void) rethrows
         #expect(Preferences(defaults: defaults).liveRhythm == .onDemand)
     }
 }
+
+@Test func laVozElegidaPorIdiomaSobreviveAReabrirLaApp() {
+    withScratchDefaults { defaults in
+        Preferences(defaults: defaults).voiceIDs = ["en": "com.apple.voice.premium.en-US.Zoe"]
+        #expect(Preferences(defaults: defaults).voiceIDs == ["en": "com.apple.voice.premium.en-US.Zoe"])
+    }
+}
+@Test func sinVozGuardadaEsAutomatica() {
+    withScratchDefaults { #expect(Preferences(defaults: $0).voiceIDs.isEmpty) }
+}
+@Test func laVelocidadDeEscuchaEmpiezaEn1x() {
+    withScratchDefaults { #expect(Preferences(defaults: $0).listeningSpeed == .x100) }
+}
+@Test func laVelocidadElegidaSobreviveAReabrirLaApp() {
+    withScratchDefaults { defaults in
+        Preferences(defaults: defaults).listeningSpeed = .x075
+        #expect(Preferences(defaults: defaults).listeningSpeed == .x075)
+    }
+}
+@Test func unaVelocidadGuardadaQueNoExisteCaeA1x() {
+    withScratchDefaults { defaults in
+        defaults.set(3.0, forKey: "listeningSpeed")
+        #expect(Preferences(defaults: defaults).listeningSpeed == .x100)
+    }
+}

@@ -28,6 +28,22 @@ final class AppState {
     /// escuchar una captura no corta lo que estén leyendo.
     @ObservationIgnored private var captureSpeaker: Speaker?
 
+    /// La voz elegida para cada idioma (código de dos letras); sin entrada,
+    /// la automática. Se persiste, y la de español vale desde la siguiente
+    /// frase de los subtítulos.
+    var voiceIDs: [String: String] = Preferences.shared.voiceIDs {
+        didSet {
+            Preferences.shared.voiceIDs = voiceIDs
+            if oldValue["es"] != voiceIDs["es"] {
+                subtitleSpeaker?.setVoice(identifier: voiceIDs["es"])
+            }
+        }
+    }
+    /// «Probar» en Ajustes: aparte, para no cortar los subtítulos.
+    @ObservationIgnored private var previewSpeaker: Speaker?
+    /// Crear cada voz para saber si se puede usar cuesta: una vez por arranque.
+    @ObservationIgnored private var installedVoices: [Speaker.VoiceOption]?
+
     /// Se persiste al cambiarlo. Apagarla calla lo que esté sonando.
     var readsSubtitlesAloud: Bool = Preferences.shared.readsSubtitlesAloud {
         didSet {
@@ -495,7 +511,7 @@ final class AppState {
             }
             Log.pipeline.info("subtítulos encendidos")
 
-            let speaker = Speaker()
+            let speaker = Speaker(language: "es", voiceID: voiceIDs["es"])
             subtitleSpeaker = speaker
             let pipeline = SubtitlePipeline(transcriber: engine, translator: LiveTranslator())
             for await output in pipeline.outputs {
@@ -639,6 +655,28 @@ final class AppState {
         guard let apiKey = KeychainStore.shared.apiKey else { return }
         presentation.forcedKind = kind
         sendCapture(presentation, apiKey: apiKey)
+    }
+
+    /// `nil` vuelve a la automática.
+    func setVoiceID(_ id: String?, for language: String) {
+        voiceIDs[language] = id
+    }
+
+    /// Las voces de `language` que se pueden usar, para los selectores.
+    func voiceOptions(for language: String) -> [Speaker.VoiceOption] {
+        let installed = installedVoices ?? VoiceCatalog.installed()
+        installedVoices = installed
+        return VoiceCatalog.voices(for: language, among: installed)
+    }
+
+    /// «Probar»: una frase corta con la voz elegida para `language`.
+    func previewVoice(language: String) {
+        previewSpeaker?.stop()
+        let speaker = Speaker(language: language, voiceID: voiceIDs[language])
+        previewSpeaker = speaker
+        speaker.say(language == "es"
+                    ? "Hola, así sueno cuando leo tus subtítulos."
+                    : "Hi! This is how I sound when I read your captures.")
     }
 
     /// «Escuchar»: lee el inglés de la tarjeta con una voz del Mac, sin red.
