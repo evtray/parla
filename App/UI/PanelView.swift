@@ -44,6 +44,23 @@ struct PanelView: View {
                     Text(error).font(.callout).foregroundStyle(.red)
                 }
 
+                if let probe = state.selectionProbe {
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(probe)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        if state.selectionNeedsPermission {
+                            Button("Abrir Ajustes") { state.openAccessibilitySettings() }
+                                .controlSize(.small)
+                        }
+                        HeaderButton(systemImage: "xmark", help: "Quitar") {
+                            state.selectionProbe = nil
+                        }
+                    }
+                }
+
                 if let warning = state.silentInputWarning {
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)

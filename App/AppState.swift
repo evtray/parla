@@ -581,6 +581,57 @@ final class AppState {
         subtitleOverlay = overlay
     }
 
+    // MARK: - Consultar lo seleccionado
+
+    @ObservationIgnored private let selectionReader = SelectionReader.live
+    /// Una lectura a la vez: dos ⌘C cruzados dejarían el portapapeles cambiado.
+    private var isReadingSelection = false
+    /// Sonda provisional: qué camino leyó la selección y si trajo contexto.
+    var selectionProbe: String?
+    var selectionNeedsPermission = false
+
+    /// ⌃⌥E. Por ahora solo enseña lo que leyó, para comprobar en el Mac de
+    /// Edwin qué deja pasar el sandbox en cada app.
+    func lookUpSelection() {
+        guard !isReadingSelection else { return }
+        isReadingSelection = true
+        Task {
+            defer { isReadingSelection = false }
+            let outcome = await selectionReader.read()
+            if case .text(let selected) = outcome {
+                // Sin el texto: el log del sistema acaba en los sysdiagnose.
+                Log.pipeline.info("""
+                    selección: \(selected.path.rawValue), \(selected.text.count) letras, \
+                    contexto: \(selected.context != nil)
+                    """)
+            }
+            selectionNeedsPermission = outcome == .noPermission
+            selectionProbe = Self.probeLine(for: outcome)
+            showPanel()
+        }
+    }
+
+    static func probeLine(for outcome: SelectionOutcome) -> String {
+        switch outcome {
+        case .noPermission:
+            return "Parla necesita el permiso de Accesibilidad para leer lo que seleccionas."
+        case .nothing:
+            return "No veo texto seleccionado."
+        case .text(let selected):
+            let path = selected.path == .accessibility ? "accesibilidad" : "copia"
+            let context = selected.context.map { "«\($0.prefix(120))»" } ?? "no"
+            return "«\(selected.text.prefix(60))» · \(selected.appName ?? "app") · \(path)"
+                + " · contexto: \(context)"
+        }
+    }
+
+    func openAccessibilitySettings() {
+        guard let url = URL(string:
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     // MARK: - Captura de pantalla
 
     /// La clave se comprueba antes de abrir la cruz: seleccionar una región

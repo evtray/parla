@@ -277,7 +277,7 @@ struct CaptureCardView: View {
 
 /// Un botón de icono de la cabecera de la tarjeta, más discreto que los del
 /// panel: hay uno por tarjeta.
-private struct HeaderButton: View {
+struct HeaderButton: View {
     let systemImage: String
     let help: String
     let action: () -> Void
