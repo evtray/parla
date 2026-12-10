@@ -33,7 +33,7 @@
 
 ---
 
-### Tarea 1: Leer la selección (Accesibilidad y ⌘C) y enseñarla en una sonda
+### Task 1: Leer la selección (Accesibilidad y ⌘C) y enseñarla en una sonda
 
 **Files:**
 - Create: `App/Lookup/SelectionReader.swift`, `App/Lookup/AccessibilitySelection.swift`, `App/Lookup/PasteboardCopy.swift`
@@ -78,7 +78,7 @@
 - [ ] **Step 8:** Los tests nuevos pasan; luego `make test` y `make test-app` enteros en verde.
 - [ ] **Step 9: Commit:** `feat: ⌃⌥E lee lo seleccionado por Accesibilidad o copiándolo`.
 
-### Tarea 2: La oración en la pantalla, y comprobación con Edwin
+### Task 2: La oración en la pantalla, y comprobación con Edwin
 
 **Files:**
 - Modify: `Core/Sources/ParlaCore/TextReader.swift`, `Core/Sources/ParlaCore/SentenceContext.swift`, `App/Lookup/SelectionReader.swift`
@@ -111,7 +111,7 @@
 - [ ] **Step 9: Commit:** `feat: la consulta busca en la pantalla la oración de lo seleccionado`.
 - [ ] **Step 10: Comprobación con Edwin (parada obligatoria).** `make install` sin sandbox de la terminal y comprobar la fecha del binario (memoria `make-install-sandbox`). Pedirle que dé el permiso de Accesibilidad y que, en **Orca, la app de Claude, Chrome y Safari**, seleccione una palabra dentro de una oración, pulse ⌃⌥E y diga qué dice la sonda. Anotar en el ledger, por app, el camino y si hubo contexto. Después, regla de la spec 4.1: si funciona Accesibilidad, se queda; si solo funciona la copia, se copia siempre; si no funciona ninguna, plan B: `copy` lee el portapapeles tal cual (Edwin copia antes del atajo), sin enviar ⌘C ni restaurar. Cada decisión va al ledger como `Ruling:`.
 
-### Tarea 3: La consulta en Core (filtro, tarjeta, prompt, petición)
+### Task 3: La consulta en Core (filtro, tarjeta, prompt, petición)
 
 **Files:**
 - Create: `Core/Sources/ParlaCore/Lookup.swift`, `Core/Sources/ParlaCore/LookupGate.swift`, `Core/Sources/ParlaCore/LookupSystemPrompt.swift`
@@ -157,7 +157,7 @@
 - [ ] **Step 4:** `make test` entero en verde.
 - [ ] **Step 5: Commit:** `feat: la consulta tiene su prompt, su esquema y su tarjeta en Core`.
 
-### Tarea 4: La consulta en el panel (estado, envío, plegado)
+### Task 4: La consulta en el panel (estado, envío, plegado)
 
 **Files:**
 - Modify: `App/CardPresentation.swift`, `App/AppState.swift`, `App/UI/PanelView.swift`, `App/DebugHooks.swift`
@@ -197,7 +197,7 @@
 - [ ] **Step 4:** `make test-app` entero en verde.
 - [ ] **Step 5: Commit:** `feat: la consulta sale en el panel y se pliega con las capturas`.
 
-### Tarea 5: La tarjeta de consulta
+### Task 5: La tarjeta de consulta
 
 **Files:**
 - Create: `App/UI/LookupCardView.swift`, `App/UI/FoldingCardHeader.swift`
@@ -241,7 +241,7 @@
 - [ ] **Step 6:** `make test-app` entero en verde.
 - [ ] **Step 7: Commit:** `feat: la tarjeta de consulta explica palabra, verbo, patrón u oración`.
 
-### Tarea 6: Guardar, sin duplicar
+### Task 6: Guardar, sin duplicar
 
 **Files:**
 - Create: `App/Store/StudyItem.swift`, `App/Store/StudyStore.swift`
@@ -286,7 +286,7 @@
 - [ ] **Step 4:** `make test-app` entero en verde, incluidos `StoredCardMigrationTests` y `PersistenceHostTests`: abrir una base existente con los modelos nuevos no puede fallar.
 - [ ] **Step 5: Commit:** `feat: guardar una consulta en Para estudiar sin duplicarla`.
 
-### Tarea 7: «Para estudiar» en Estudio, el atajo en Ajustes y el README
+### Task 7: «Para estudiar» en Estudio, el atajo en Ajustes y el README
 
 **Files:**
 - Create: `App/Studio/StudySection.swift`
