@@ -47,13 +47,15 @@ run: build
 	@open "$$(xcodebuild -project Parla.xcodeproj -scheme Parla -configuration Debug \
 	  -showBuildSettings 2>/dev/null | awk -F' = ' '/ BUILT_PRODUCTS_DIR/{print $$2}')/Parla.app"
 
-# Deja la app en /Applications para poder abrirla desde Spotlight.
+# Deja la app en /Applications para poder abrirla desde Spotlight. La copia de
+# DerivedData se borra después: si no, Spotlight enseña dos Parla y puede abrir
+# la vieja. (`make test-app` y `make run` la vuelven a crear.)
 install: build
 	@pkill -f 'Parla.app/Contents/MacOS/Parla' 2>/dev/null || true
 	@rm -rf /Applications/Parla.app
-	@cp -R "$$(xcodebuild -project Parla.xcodeproj -scheme Parla -configuration Debug \
-	  -showBuildSettings 2>/dev/null | awk -F' = ' '/ BUILT_PRODUCTS_DIR/{print $$2}')/Parla.app" \
-	  /Applications/
+	@app="$$(xcodebuild -project Parla.xcodeproj -scheme Parla -configuration Debug \
+	  -showBuildSettings 2>/dev/null | awk -F' = ' '/ BUILT_PRODUCTS_DIR/{print $$2}')/Parla.app"; \
+	  cp -R "$$app" /Applications/ && rm -rf "$$app"
 	@echo "Parla instalada en /Applications. Ábrela con Spotlight (⌘Espacio → Parla)."
 
 # Compilación Release firmada ad-hoc, empaquetada en dist/.
