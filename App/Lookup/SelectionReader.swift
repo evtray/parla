@@ -14,6 +14,8 @@ struct SelectedText: Equatable, Sendable {
     var context: String?
     var appName: String?
     var path: SelectionPath
+    /// La oración salió de leer la pantalla, no de la app.
+    var contextFromScreen = false
 }
 
 enum SelectionOutcome: Equatable, Sendable {
@@ -44,6 +46,7 @@ struct SelectionReader: Sendable {
         guard var selected = found, !Self.isBlank(selected.text) else { return .nothing }
         if selected.context == nil {
             selected.context = await screenContext(selected.text)
+            selected.contextFromScreen = selected.context != nil
         }
         return .text(selected)
     }
@@ -61,5 +64,5 @@ struct SelectionReader: Sendable {
         },
         accessibility: { await AccessibilitySelection.read() },
         copy: { await AccessibilitySelection.copy() },
-        screenContext: { _ in nil })
+        screenContext: { await ScreenContextReader.context(for: $0) })
 }

@@ -32,6 +32,78 @@ public enum SentenceContext {
         return result.isEmpty || result == selection ? nil : result
     }
 
+    // MARK: - Desde líneas leídas en la pantalla
+
+    /// La oración de la selección entre unas líneas leídas con Vision, para las
+    /// apps que no dan contexto (un terminal). Si la selección sale varias
+    /// veces, gana la más cercana a `pointer`, en el mismo espacio normalizado
+    /// que las cajas. `nil` si no aparece: mejor sin contexto que con el de otra
+    /// parte de la pantalla.
+    public static func sentence(containing selection: String, in lines: [ReadLine],
+                                near pointer: CGPoint) -> String? {
+        guard let pattern = pattern(for: selection) else { return nil }
+        let lines = lines.sorted { $0.box.maxY > $1.box.maxY }
+
+        // Cada aparición: la primera línea y cuántas ocupa (una, o dos si la
+        // selección cae partida entre una línea y la siguiente).
+        var found: [(first: Int, count: Int, center: CGPoint)] = []
+        for index in lines.indices {
+            if lines[index].text.range(of: pattern, options: [.regularExpression,
+                                                               .caseInsensitive]) != nil {
+                found.append((index, 1, center(lines[index].box)))
+            } else if index + 1 < lines.count, adjacent(lines[index], lines[index + 1]),
+                      (lines[index].text + " " + lines[index + 1].text)
+                        .range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil {
+                let both = lines[index].box.union(lines[index + 1].box)
+                found.append((index, 2, center(both)))
+            }
+        }
+        guard let best = found.min(by: {
+            distance($0.center, pointer) < distance($1.center, pointer)
+        }) else { return nil }
+
+        // El bloque: las líneas vecinas sin un hueco de párrafo en medio.
+        var first = best.first
+        var last = best.first + best.count - 1
+        while first > 0, adjacent(lines[first - 1], lines[first]) { first -= 1 }
+        while last + 1 < lines.count, adjacent(lines[last], lines[last + 1]) { last += 1 }
+
+        let before = lines[first..<best.first].map(\.text).joined(separator: " ")
+        let text = lines[first...last].map(\.text).joined(separator: " ")
+        // Se busca desde la línea de la aparición elegida, no desde el
+        // principio del bloque, que puede tener otra antes.
+        let offset = before.isEmpty ? 0 : before.count + 1
+        let from = text.index(text.startIndex, offsetBy: offset)
+        guard let range = text.range(of: pattern, options: [.regularExpression, .caseInsensitive],
+                                     range: from..<text.endIndex)
+        else { return nil }
+        return sentence(in: text, around: range)
+    }
+
+    /// Las palabras de la selección, separadas por cualquier espacio.
+    private static func pattern(for selection: String) -> String? {
+        let words = selection.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return nil }
+        return words.map { NSRegularExpression.escapedPattern(for: String($0)) }
+            .joined(separator: "\\s+")
+    }
+
+    /// Dos líneas seguidas del mismo bloque: poco hueco entre ellas y el mismo
+    /// margen izquierdo. Un hueco de 1,5 alturas de línea ya es otro párrafo.
+    private static func adjacent(_ upper: ReadLine, _ lower: ReadLine) -> Bool {
+        let gap = upper.box.minY - lower.box.maxY
+        let height = max(upper.box.height, lower.box.height)
+        return gap < 1.5 * height && abs(upper.box.minX - lower.box.minX) <= 0.03
+    }
+
+    private static func center(_ box: CGRect) -> CGPoint {
+        CGPoint(x: box.midX, y: box.midY)
+    }
+
+    private static func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
+        hypot(a.x - b.x, a.y - b.y)
+    }
+
     /// `maxLength` letras centradas en la selección, sin cortar palabras.
     private static func window(in text: String, within bounds: Range<String.Index>,
                                around range: Range<String.Index>) -> Range<String.Index> {

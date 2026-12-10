@@ -619,7 +619,8 @@ final class AppState {
             return "No veo texto seleccionado."
         case .text(let selected):
             let path = selected.path == .accessibility ? "accesibilidad" : "copia"
-            let context = selected.context.map { "«\($0.prefix(120))»" } ?? "no"
+            let source = selected.contextFromScreen ? "pantalla " : ""
+            let context = selected.context.map { "\(source)«\($0.prefix(120))»" } ?? "no"
             return "«\(selected.text.prefix(60))» · \(selected.appName ?? "app") · \(path)"
                 + " · contexto: \(context)"
         }

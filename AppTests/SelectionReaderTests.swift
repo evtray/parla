@@ -61,7 +61,8 @@ private func reader(trusted: Bool = true,
     let copied = SelectedText(text: "went", context: nil, appName: "Orca", path: .copy)
     let outcome = await reader(copy: copied, screen: "She went home early.", calls: calls).read()
     #expect(outcome == .text(SelectedText(text: "went", context: "She went home early.",
-                                          appName: "Orca", path: .copy)))
+                                          appName: "Orca", path: .copy,
+                                          contextFromScreen: true)))
 }
 
 @Test func sinNadaSeleccionadoEsNothing() async {

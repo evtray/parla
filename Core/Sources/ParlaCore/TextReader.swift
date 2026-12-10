@@ -9,22 +9,39 @@ public enum TextReader {
 
     /// Las líneas de arriba abajo, unidas con un espacio. "" si no hay texto.
     public static func read(_ image: CGImage) async throws -> String {
+        try await lines(image).map(\.text).joined(separator: " ")
+    }
+
+    /// Las líneas de arriba abajo, cada una con su caja: la consulta las
+    /// necesita para saber cuál está cerca del puntero y cuáles van juntas.
+    public static func lines(_ image: CGImage) async throws -> [ReadLine] {
         var request = RecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = [Locale.Language(identifier: "en-US")]
         request.usesLanguageCorrection = true
         let observations = try await request.perform(on: image)
-        let lines: [(box: CGRect, text: String)] = observations
+        let lines: [ReadLine] = observations
             .filter { $0.confidence >= minimumConfidence }
             .compactMap { observation in
                 guard let text = observation.topCandidates(1).first?.string, !text.isEmpty
                 else { return nil }
-                return (observation.boundingBox.cgRect, text)
+                return ReadLine(text: text, box: observation.boundingBox.cgRect)
             }
         // Vision mide desde abajo: la línea de más arriba tiene el maxY mayor.
-        let sorted = lines.sorted { a, b in
+        return lines.sorted { a, b in
             a.box.maxY != b.box.maxY ? a.box.maxY > b.box.maxY : a.box.minX < b.box.minX
         }
-        return sorted.map(\.text).joined(separator: " ")
+    }
+}
+
+/// Una línea leída en una imagen. La caja está normalizada (de 0 a 1) y mide
+/// desde abajo a la izquierda, como la da Vision.
+public struct ReadLine: Sendable, Equatable {
+    public let text: String
+    public let box: CGRect
+
+    public init(text: String, box: CGRect) {
+        self.text = text
+        self.box = box
     }
 }
