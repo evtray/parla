@@ -39,6 +39,8 @@ struct StudioSidebar: View {
         .frame(width: Self.width)
         .frame(maxHeight: .infinity)
         .background(Color.theme(.fondoLateral))
+        // Su fondo no sube debajo de la barra de arriba.
+        .clipped()
         .overlay(alignment: .trailing) {
             Rectangle()
                 .fill(Color.theme(.linea))
@@ -73,24 +75,26 @@ struct StudioSidebar: View {
     // MARK: - Cuadernos
 
     private var notebooksSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // Las líneas guardadas de cada cuaderno, de una pasada; la clave `nil` son las de «Sin cuaderno».
+        let counts = Dictionary(grouping: savedLines, by: { $0.notebook?.id }).mapValues(\.count)
+        return VStack(alignment: .leading, spacing: 0) {
             SidebarHeader("Cuadernos") {
                 IconButton("plus", help: "Nuevo cuaderno", size: 20) { editing = .new }
             }
             .padding(.top, 10)
             ForEach(NotebookList.entries(notebooks), id: \.self) { entry in
-                notebookRow(entry)
+                notebookRow(entry, counts: counts)
             }
         }
     }
 
     @ViewBuilder
-    private func notebookRow(_ entry: NotebookListEntry) -> some View {
+    private func notebookRow(_ entry: NotebookListEntry, counts: [UUID?: Int]) -> some View {
         let isSelected = router.destination == .notebook(entry)
         switch entry {
         case .notebook(let id):
             let name = notebook(id)?.name ?? ""
-            SidebarRow(title: name, symbol: "book.closed", count: savedCount(in: id), isSelected: isSelected) {
+            SidebarRow(title: name, symbol: "book.closed", count: counts[id] ?? 0, isSelected: isSelected) {
                 router.select(.notebook(entry))
             }
             .contextMenu {
@@ -99,7 +103,7 @@ struct StudioSidebar: View {
                 Button("Borrar…", role: .destructive) { pendingDeletion = PendingDeletion(id: id, name: name) }
             }
         case .none:
-            SidebarRow(title: "Sin cuaderno", symbol: "tray", count: savedCount(in: nil), isSelected: isSelected) {
+            SidebarRow(title: "Sin cuaderno", symbol: "tray", count: counts[nil] ?? 0, isSelected: isSelected) {
                 router.select(.notebook(.none))
             }
         }
@@ -110,18 +114,12 @@ struct StudioSidebar: View {
         return notebooks.first { $0.id == id }
     }
 
-    /// Las líneas guardadas del cuaderno; con `nil`, las que se leyeron sin cuaderno.
-    private func savedCount(in id: UUID?) -> Int {
-        savedLines.filter { $0.notebook?.id == id }.count
-    }
-
-    /// Borra y, si el cuaderno estaba a la vista, Estudio vuelve al historial.
+    /// Estudio sale del cuaderno antes de borrarlo: el borrado corre en otro hilo y no debe quedar a la vista
+    /// un cuaderno, ni sus líneas, que ya no existen.
     private func delete(_ id: UUID) {
         pendingDeletion = nil
-        Task {
-            await store.deleteNotebook(id)
-            router.notebookDeleted(id)
-        }
+        router.notebookDeleted(id)
+        Task { await store.deleteNotebook(id) }
     }
 }
 

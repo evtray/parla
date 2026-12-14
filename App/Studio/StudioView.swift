@@ -1,3 +1,4 @@
+import AppKit
 import ParlaCore
 import SwiftUI
 
@@ -16,6 +17,9 @@ struct StudioView: View {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            // Los fondos de abajo no suben debajo de la barra: tocan el borde de la zona segura de la barra de
+            // título y, sin recortar, la tapaban.
+            .clipped()
         }
         // La barra sube debajo de la barra de título transparente, junto a los semáforos.
         .ignoresSafeArea(.container, edges: .top)
@@ -45,28 +49,82 @@ struct StudioView: View {
 }
 
 /// La barra de arriba: una sola franja a lo ancho de la ventana (la columna lateral no la parte en dos), con la
-/// marca a la derecha de los semáforos y una línea debajo. Toda la franja arrastra la ventana.
+/// marca a la derecha de los semáforos y una línea debajo. Tiene el alto de la barra de título del sistema, así la
+/// marca queda en la misma línea que los semáforos, como en PrintVault; toda la franja arrastra la ventana.
 struct StudioTopBar: View {
-    /// Los semáforos ocupan hasta x = 69 en una ventana con título; la marca va después, con aire.
-    private static let trafficLightsInset: CGFloat = 84
-    static let height: CGFloat = 44
+    /// Lo que mide una ventana con título y sin barra de herramientas en macOS 26, hasta leer la de verdad.
+    @State private var titlebar = TitlebarMetrics(height: 32, buttonsMaxX: 69)
 
     var body: some View {
         HStack(spacing: 12) {
             BrandMark()
             Spacer(minLength: 0)
         }
-        .padding(.leading, Self.trafficLightsInset)
+        // 15 pt de aire después del botón verde.
+        .padding(.leading, titlebar.buttonsMaxX + 15)
         .padding(.trailing, 14)
         .frame(maxWidth: .infinity)
-        .frame(height: Self.height)
+        .frame(height: titlebar.height)
         .contentShape(Rectangle())
         .gesture(WindowDragGesture())
+        // La barra tapa a la de título, así que el doble clic se hace aquí, como lo pide Ajustes del Sistema.
+        .simultaneousGesture(TapGesture(count: 2).onEnded { titlebarDoubleClicked() })
         .allowsWindowActivationEvents(true)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(Color.theme(.linea))
                 .frame(height: 1)
+        }
+        .background(TitlebarReader(metrics: $titlebar))
+    }
+
+    private func titlebarDoubleClicked() {
+        guard let window = NSApp.keyWindow else { return }
+        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+        case "Minimize": window.performMiniaturize(nil)
+        case "None": break
+        default: window.performZoom(nil)
+        }
+    }
+}
+
+/// El alto de la barra de título y dónde terminan los semáforos, en puntos de la ventana.
+struct TitlebarMetrics: Equatable {
+    var height: CGFloat
+    var buttonsMaxX: CGFloat
+}
+
+/// Lee de la ventana su barra de título al entrar en ella.
+private struct TitlebarReader: NSViewRepresentable {
+    @Binding var metrics: TitlebarMetrics
+
+    func makeNSView(context: Context) -> ReaderView {
+        let view = ReaderView()
+        view.onRead = { metrics = $0 }
+        return view
+    }
+
+    func updateNSView(_ nsView: ReaderView, context: Context) {
+        nsView.onRead = { metrics = $0 }
+    }
+
+    final class ReaderView: NSView {
+        var onRead: ((TitlebarMetrics) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            // En la vuelta siguiente: la ventana ya acomodó los semáforos y SwiftUI no está a media actualización.
+            DispatchQueue.main.async { [weak self] in self?.read() }
+        }
+
+        private func read() {
+            guard let window, let content = window.contentView,
+                  let zoom = window.standardWindowButton(.zoomButton) else { return }
+            window.layoutIfNeeded()
+            let height = content.bounds.height - window.contentLayoutRect.height
+            let buttons = zoom.convert(zoom.bounds, to: nil)
+            guard height > 0, buttons.maxX > 0 else { return }
+            onRead?(TitlebarMetrics(height: height, buttonsMaxX: buttons.maxX))
         }
     }
 }
