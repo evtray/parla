@@ -41,6 +41,16 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
 
     func showStudio(_ section: StudioSection? = nil) {
         router.open(section)
+        bringStudioToFront()
+    }
+
+    /// Estudio con una frase del historial a la vista y elegida.
+    func showStudio(card id: UUID) {
+        router.show(card: id)
+        bringStudioToFront()
+    }
+
+    private func bringStudioToFront() {
         let window = studio ?? makeStudioWindow()
         studio = window
         bringToFront(window)

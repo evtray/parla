@@ -61,6 +61,12 @@ final class StudioRouter {
         selectedLine = nil
     }
 
+    /// Una frase concreta (la última del menú emergente): «Todo», porque un filtro podría esconderla, y elegida.
+    func show(card id: UUID) {
+        select(.history(.all))
+        selectedCard = id
+    }
+
     func cardDeleted(_ id: UUID) {
         if selectedCard == id { selectedCard = nil }
     }

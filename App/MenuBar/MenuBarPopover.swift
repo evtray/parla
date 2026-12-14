@@ -78,7 +78,7 @@ struct MenuBarPopover: View {
 
             if let card = last.first {
                 Divider()
-                LastPhraseView(card: card) { open(.history) }
+                LastPhraseView(card: card) { show(card) }
             }
 
             Divider()
@@ -152,5 +152,10 @@ struct MenuBarPopover: View {
     private func open(_ section: StudioSection?) {
         dismiss()
         state.windows.showStudio(section)
+    }
+
+    private func show(_ card: StoredCard) {
+        dismiss()
+        state.windows.showStudio(card: card.id)
     }
 }

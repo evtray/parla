@@ -54,3 +54,25 @@ import Foundation
     #expect(StudioSection.notebooks.title == "Cuadernos")
     #expect(StudioSection.notebooks.symbol == "books.vertical")
 }
+
+@Test @MainActor func mostrarUnaFraseLlevaATodoYLaElige() {
+    // Desde un filtro que podría esconderla: «Todo» la enseña siempre.
+    let id = UUID(); let r = StudioRouter(); r.select(.history(.voice))
+    r.show(card: id)
+    #expect(r.destination == .history(.all))
+    #expect(r.selectedCard == id)
+}
+
+@Test @MainActor func mostrarUnaFraseDesdeTodoSoloCambiaLaElegida() {
+    let id = UUID(); let r = StudioRouter(); r.selectedCard = UUID()
+    r.show(card: id)
+    #expect(r.destination == .history(.all))
+    #expect(r.selectedCard == id)
+}
+
+@Test @MainActor func mostrarUnaFraseDesdeUnCuadernoSueltaLaLinea() {
+    let id = UUID(); let r = StudioRouter(); r.select(.notebook(.none)); r.selectedLine = UUID()
+    r.show(card: id)
+    #expect(r.destination == .history(.all))
+    #expect(r.selectedCard == id && r.selectedLine == nil)
+}
