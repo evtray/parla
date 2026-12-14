@@ -6,10 +6,21 @@ struct StudioView: View {
     @Bindable var state: AppState
     @Bindable var router: StudioRouter
 
+    /// Lo que la barra lateral muestra hoy; Task 8 la reescribe sobre `destination`.
+    private var section: StudioSection {
+        switch router.destination {
+        case .history: .history
+        case .notebook: .notebooks
+        case .settings: .settings
+        }
+    }
+
+    private func open(_ section: StudioSection) { router.open(section) }
+
     /// La lista lleva el Historial y los Cuadernos: Ajustes vive abajo, aparte.
     private var listSelection: Binding<StudioSection?> {
-        Binding(get: { router.section },
-                set: { if let section = $0 { router.section = section } })
+        Binding(get: { section },
+                set: { if let section = $0 { open(section) } })
     }
 
     var body: some View {
@@ -25,9 +36,9 @@ struct StudioView: View {
             .navigationSplitViewColumnWidth(min: 170, ideal: 190)
         } detail: {
             VStack(spacing: 0) {
-                SetupBanner(setup: state.setup) { router.section = .settings }
-                switch router.section {
-                case .history: HistorySection(onHear: { state.hear($0) })
+                SetupBanner(setup: state.setup) { open(.settings) }
+                switch section {
+                case .history: HistorySection(onHear: { state.hear($0) }, router: router)
                 case .notebooks: NotebooksSection(store: state.live.notebooks)
                 case .settings: SettingsSection(state: state)
                 }
@@ -35,7 +46,7 @@ struct StudioView: View {
         }
         .frame(minWidth: 760, minHeight: 520)
         .background {
-            Button("Ajustes") { router.section = .settings }
+            Button("Ajustes") { open(.settings) }
                 .keyboardShortcut(",", modifiers: .command)
                 .hidden()
         }
@@ -47,13 +58,15 @@ private struct SidebarFooterButton: View {
     let section: StudioSection
     @Bindable var router: StudioRouter
 
+    private var isCurrent: Bool { router.destination == .settings }
+
     var body: some View {
-        Button { router.section = section } label: {
+        Button { router.open(section) } label: {
             Label(section.title, systemImage: section.symbol)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
-                .background(router.section == section ? Color.theme(.seleccion) : .clear,
+                .background(isCurrent ? Color.theme(.seleccion) : .clear,
                             in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
         }

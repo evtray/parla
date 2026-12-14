@@ -1,27 +1,56 @@
 import Testing
+import Foundation
 @testable import Parla
 
-@Test @MainActor func estudioAbreEnElHistorial() {
-    #expect(StudioRouter().section == .history)
+@Test @MainActor func estudioAbreEnTodo() { #expect(StudioRouter().destination == .history(.all)) }
+
+@Test @MainActor func abrirEnAjustes() {
+    let r = StudioRouter(); r.open(.settings); #expect(r.destination == .settings)
 }
 
-@Test @MainActor func abrirEnAjustesCambiaLaSeccion() {
-    let router = StudioRouter()
-    router.open(.settings)
-    #expect(router.section == .settings)
+@Test @MainActor func abrirElHistorialDesdeUnCuadernoLlevaATodo() {
+    let r = StudioRouter(); r.select(.notebook(.none)); r.open(.history)
+    #expect(r.destination == .history(.all))
+}
+
+@Test @MainActor func abrirElHistorialEstandoEnUnFiltroLoDeja() {
+    let r = StudioRouter(); r.select(.history(.voice)); r.open(.history)
+    #expect(r.destination == .history(.voice))
 }
 
 @Test @MainActor func reabrirSinSeccionNoTeMueve() {
-    let router = StudioRouter()
-    router.open(.settings)
-    router.open(nil)
-    #expect(router.section == .settings)
+    let r = StudioRouter(); r.select(.notebook(.none)); r.open(nil)
+    #expect(r.destination == .notebook(.none))
 }
 
-@Test @MainActor func abrirCuadernosCambiaLaSeccion() {
-    let router = StudioRouter()
-    router.open(.notebooks)
-    #expect(router.section == .notebooks)
+@Test @MainActor func abrirCuadernosVaASinCuaderno() {
+    // «Sin cuaderno» siempre existe; el router no conoce los cuadernos guardados.
+    let r = StudioRouter(); r.open(.notebooks); #expect(r.destination == .notebook(.none))
+}
+
+@Test @MainActor func cambiarDeDestinoLimpiaLaSeleccion() {
+    let r = StudioRouter(); r.selectedCard = UUID(); r.selectedLine = UUID()
+    r.select(.history(.screen))
+    #expect(r.selectedCard == nil && r.selectedLine == nil)
+}
+
+@Test @MainActor func borrarLaFraseElegidaLimpiaLaSeleccion() {
+    let id = UUID(); let r = StudioRouter(); r.selectedCard = id
+    r.cardDeleted(UUID()); #expect(r.selectedCard == id)
+    r.cardDeleted(id); #expect(r.selectedCard == nil)
+}
+
+@Test @MainActor func borrarElCuadernoElegidoVuelveAlHistorial() {
+    let id = UUID(); let r = StudioRouter(); r.select(.notebook(.notebook(id)))
+    r.notebookDeleted(id); #expect(r.destination == .history(.all))
+}
+
+@Test @MainActor func borrarOtroCuadernoNoTeMueve() {
+    let id = UUID(); let r = StudioRouter(); r.select(.notebook(.notebook(id)))
+    r.notebookDeleted(UUID()); #expect(r.destination == .notebook(.notebook(id)))
+}
+
+@Test func lasSeccionesSiguenIgual() {
     #expect(StudioSection.notebooks.title == "Cuadernos")
     #expect(StudioSection.notebooks.symbol == "books.vertical")
 }
