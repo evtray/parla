@@ -1,45 +1,54 @@
 import SwiftUI
 
+/// Una frase en la lista del historial: el inglés (hasta dos líneas), una línea gris con el otro texto y la fecha, y
+/// a la derecha la insignia del origen y la estrella si es favorita. Lo demás está en el detalle.
 struct HistoryRow: View {
     let card: StoredCard
-    let onToggleFavorite: () -> Void
+    let isSelected: Bool
 
-    private var side: EnglishSide { card.englishSide }
+    /// En una sola tira: una captura trae saltos de línea y la fila enseña lo que quepa.
+    private func flat(_ text: String) -> String {
+        text.replacingOccurrences(of: "\n", with: " ")
+    }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Image(systemName: CardOriginStyle.symbol(origin: card.origin))
-                    Text(CardOriginStyle.name(origin: card.origin, kind: card.kind))
-                    Text(card.createdAt, format: .dateTime.day().month().hour().minute())
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Group {
+                    if card.plainEnglishText.isEmpty {
+                        Text("(sin traducción)").foregroundStyle(Color.theme(.texto3))
+                    } else {
+                        Text(flat(card.plainEnglishText)).foregroundStyle(Color.theme(.texto))
+                    }
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.system(.body).weight(.medium))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
 
-                Text(card.plainSource)
-                    .font(side.sourceIsEnglish ? .system(.body) : .callout)
-                    .foregroundStyle(.secondary)
-                Text(card.result.isEmpty ? "(sin traducción)" : card.plainResult)
-                    .font(side.resultIsEnglish ? .system(.title3) : .headline)
-
-                ForEach(Array(card.why.enumerated()), id: \.offset) { _, line in
-                    Text("• \(line)").font(.callout)
+                HStack(spacing: 8) {
+                    Text(flat(card.plainOtherText))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(HistoryDetailHeader.rowDate(card.createdAt))
+                        .font(.figure(.caption))
+                        .lineLimit(1)
+                        .fixedSize()
                 }
-                if !card.vocab.isEmpty {
-                    Text(card.vocab.map(\.term).joined(separator: " · "))
+                .font(.callout)
+                .foregroundStyle(Color.theme(.texto3))
+            }
+            VStack(alignment: .trailing, spacing: 6) {
+                Badge(HistoryDetailHeader.badge(origin: card.origin))
+                if card.isFavorite {
+                    Image(systemName: "star.fill")
                         .font(.caption)
-                        .foregroundStyle(Color.theme(.texto))
+                        .foregroundStyle(Color.theme(.texto2))
+                        .accessibilityLabel("Favorita")
                 }
             }
-            Spacer(minLength: 0)
-            Button(action: onToggleFavorite) {
-                Image(systemName: card.isFavorite ? "star.fill" : "star")
-                    .foregroundStyle(card.isFavorite ? Color.theme(.texto) : .secondary)
-            }
-            .buttonStyle(.borderless)
-            .help(card.isFavorite ? "Quitar de favoritas" : "Marcar como favorita")
         }
-        .padding(.vertical, 6)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .selectableRow(isSelected: isSelected)
     }
 }
