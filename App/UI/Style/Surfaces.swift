@@ -11,6 +11,18 @@ extension View {
     }
 }
 
+extension View {
+    /// El campo de texto del tema: sin marco del sistema, fondo `campo` y borde de 1 pt `linea`.
+    func themedField() -> some View {
+        let shape = RoundedRectangle(cornerRadius: ThemeRadius.aviso)
+        return textFieldStyle(.plain)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.theme(.campo), in: shape)
+            .overlay(shape.strokeBorder(Color.theme(.linea), lineWidth: 1))
+    }
+}
+
 /// Etiqueta de sección: SF Mono pequeña, peso medio, en MAYÚSCULAS, con aire entre letras y en el gris más tenue.
 struct SectionLabel: View {
     let text: String

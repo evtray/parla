@@ -68,12 +68,7 @@ struct WelcomeView: View {
                     .foregroundStyle(Color.theme(.bien))
             }
             SecureField("sk-ant-…", text: $keyEntry.text)
-                .textFieldStyle(.plain)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Color.theme(.campo), in: RoundedRectangle(cornerRadius: ThemeRadius.aviso))
-                .overlay(RoundedRectangle(cornerRadius: ThemeRadius.aviso)
-                    .strokeBorder(Color.theme(.linea), lineWidth: 1))
+                .themedField()
                 .onSubmit(submitKey)
             if keyEntry.isChecking {
                 ProgressView("Comprobando la clave…").controlSize(.small)
