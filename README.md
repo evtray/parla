@@ -57,10 +57,15 @@ lee en voz alta en tu Mac. En ese modo no se manda nada a la API.
    Subtítulos), sus atajos, los avisos y la última frase.
 3. Pulsa Voz y habla en español.
 
-**Estudio** (desde el menú emergente) reúne el historial y los ajustes. En el
-historial filtras por modo o por favoritas, buscas, marcas frases con la
-estrella, copias el inglés o borras una frase con clic derecho. ⌘, abre Ajustes,
-donde eliges el modelo, el micrófono, la salida de audio del Mac y los atajos.
+**Estudio** (desde el menú emergente) reúne el historial, los cuadernos y los
+ajustes. En el menú lateral están los filtros del historial (Todo, Voz,
+Capturas, Subtítulos y Favoritas) y, debajo, tus cuadernos: los creas con el
+botón +, y con clic derecho los editas (Editar…) o los borras (Borrar…). Ajustes
+queda abajo del todo. A la derecha ves la lista y, al elegir una frase, su
+detalle: buscas, marcas frases con la estrella, las escuchas, copias el inglés o
+las borras. En un cuaderno puedes ver todas las líneas o solo las guardadas, y
+quitar una línea guardada. ⌘, abre Ajustes, donde eliges el modelo, el
+micrófono, la salida de audio del Mac y los atajos.
 
 La escucha es una sesión que enciendes y apagas: no se queda escuchando de fondo.
 El panel muestra las tres frases más recientes, la nueva arriba; el resto pasa al
