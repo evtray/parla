@@ -41,7 +41,7 @@ struct ListeningView: View {
             Button { player.isRepeating.toggle() } label: {
                 Image(systemName: "repeat")
                     .font(.title3)
-                    .foregroundStyle(player.isRepeating ? Theme.accent : .secondary)
+                    .foregroundStyle(player.isRepeating ? Color.theme(.texto) : .secondary)
             }
             .buttonStyle(.borderless)
             .help("Repetir")

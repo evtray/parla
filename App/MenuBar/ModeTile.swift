@@ -49,11 +49,11 @@ struct ModeTile: View {
                 Text(model.title).font(.callout.weight(.medium))
                 Text(model.caption)
                     .font(.caption2)
-                    .foregroundStyle(model.isActive ? Theme.onAccent : Color.secondary)
+                    .foregroundStyle(model.isActive ? Color.theme(.fondo) : Color.secondary)
             }
             .frame(maxWidth: .infinity, minHeight: 72)
-            .foregroundStyle(model.isActive ? Theme.onAccent : Color.primary)
-            .background(model.isActive ? Theme.accent : Color.secondary.opacity(0.12),
+            .foregroundStyle(model.isActive ? Color.theme(.fondo) : Color.primary)
+            .background(model.isActive ? Color.theme(.texto) : Color.secondary.opacity(0.12),
                         in: RoundedRectangle(cornerRadius: 10))
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }

@@ -19,7 +19,7 @@ struct SetupBanner: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.accent.opacity(0.08))
+            .background(Color.theme(.seleccion))
             Divider()
         }
     }

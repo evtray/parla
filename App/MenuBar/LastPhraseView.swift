@@ -11,7 +11,7 @@ struct LastPhraseView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Text(card.plainEnglishText)
-                    .font(Theme.english(.body))
+                    .font(.system(.body))
                     .lineLimit(2)
                 if !card.plainOtherText.isEmpty {
                     Text(card.plainOtherText)

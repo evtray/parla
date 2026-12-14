@@ -193,7 +193,7 @@ struct CaptureCardView: View {
     private func blocks(_ card: CaptureCard, side: EnglishSide) -> some View {
         section("Original") {
             MarkdownBlocks(blocks: CardMarkdown.parse(card.source),
-                           font: side.sourceIsEnglish ? Theme.english(.callout) : .callout)
+                           font: side.sourceIsEnglish ? .system(.callout) : .callout)
                 .foregroundStyle(.primary.opacity(0.75))
         }
 
@@ -202,7 +202,7 @@ struct CaptureCardView: View {
                 .padding(.leading, 12)
                 .overlay(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 1)
-                        .fill(Theme.accent)
+                        .fill(Color.theme(.texto))
                         .frame(width: 2)
                 }
         }
@@ -226,12 +226,12 @@ struct CaptureCardView: View {
         let blocks = CardMarkdown.parse(text)
         if CardMarkdown.isPlain(blocks) {
             Text(MarkdownBlocks.attributed(text))
-                .font(isEnglish ? Theme.english(.title3).weight(.semibold)
+                .font(isEnglish ? .system(.title3).weight(.semibold)
                                 : .title3.weight(.semibold))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
-            MarkdownBlocks(blocks: blocks, font: isEnglish ? Theme.english(.body) : .body)
+            MarkdownBlocks(blocks: blocks, font: isEnglish ? .system(.body) : .body)
         }
     }
 

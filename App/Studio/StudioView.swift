@@ -53,7 +53,7 @@ private struct SidebarFooterButton: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
-                .background(router.section == section ? Theme.accent.opacity(0.15) : .clear,
+                .background(router.section == section ? Color.theme(.seleccion) : .clear,
                             in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
         }

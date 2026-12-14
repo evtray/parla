@@ -55,7 +55,7 @@ struct InterlinearView: View {
                 .foregroundStyle(.primary)
             Text(MarkdownBlocks.attributed(pair.result))
                 .font(bold ? resultFont.bold() : resultFont)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Color.theme(.texto))
         }
         .fixedSize(horizontal: fixedWidth, vertical: true)
     }
@@ -81,6 +81,6 @@ struct InterlinearView: View {
         }
     }
 
-    private var sourceFont: Font { sourceIsEnglish ? Theme.english(.body) : .body }
-    private var resultFont: Font { resultIsEnglish ? Theme.english(.callout) : .callout }
+    private var sourceFont: Font { sourceIsEnglish ? .system(.body) : .body }
+    private var resultFont: Font { resultIsEnglish ? .system(.callout) : .callout }
 }

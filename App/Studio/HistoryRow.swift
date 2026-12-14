@@ -18,10 +18,10 @@ struct HistoryRow: View {
                 .foregroundStyle(.secondary)
 
                 Text(card.plainSource)
-                    .font(side.sourceIsEnglish ? Theme.english(.body) : .callout)
+                    .font(side.sourceIsEnglish ? .system(.body) : .callout)
                     .foregroundStyle(.secondary)
                 Text(card.result.isEmpty ? "(sin traducción)" : card.plainResult)
-                    .font(side.resultIsEnglish ? Theme.english(.title3) : .headline)
+                    .font(side.resultIsEnglish ? .system(.title3) : .headline)
 
                 ForEach(Array(card.why.enumerated()), id: \.offset) { _, line in
                     Text("• \(line)").font(.callout)
@@ -29,13 +29,13 @@ struct HistoryRow: View {
                 if !card.vocab.isEmpty {
                     Text(card.vocab.map(\.term).joined(separator: " · "))
                         .font(.caption)
-                        .foregroundStyle(Theme.accent)
+                        .foregroundStyle(Color.theme(.texto))
                 }
             }
             Spacer(minLength: 0)
             Button(action: onToggleFavorite) {
                 Image(systemName: card.isFavorite ? "star.fill" : "star")
-                    .foregroundStyle(card.isFavorite ? Theme.accent : .secondary)
+                    .foregroundStyle(card.isFavorite ? Color.theme(.texto) : .secondary)
             }
             .buttonStyle(.borderless)
             .help(card.isFavorite ? "Quitar de favoritas" : "Marcar como favorita")

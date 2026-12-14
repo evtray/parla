@@ -95,7 +95,7 @@ private struct LiveLineRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(line.english)
-                .font(.system(.callout, design: .serif))
+                .font(.system(.callout))
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
             switch line.status {

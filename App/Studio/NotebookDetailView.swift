@@ -106,7 +106,7 @@ private struct NotebookLinesList: View {
             List(lines) { line in
                 if showsAll {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(line.english).font(.system(.body, design: .serif))
+                        Text(line.english).font(.system(.body))
                         Text(line.spanish ?? "sin traducir").foregroundStyle(.secondary)
                     }
                 } else {
@@ -129,7 +129,7 @@ private struct SavedLineRow: View {
         for range in ExpressionHighlight.ranges(of: line.expressions.map(\.phrase), in: line.english) {
             guard let attributed = Range(range, in: text) else { continue }
             text[attributed].underlineStyle = .single
-            text[attributed].foregroundColor = Theme.accent
+            text[attributed].foregroundColor = Color.theme(.texto)
         }
         return text
     }
@@ -137,7 +137,7 @@ private struct SavedLineRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let before { Text(before).font(.caption).foregroundStyle(.tertiary) }
-            Text(highlighted).font(.system(.title3, design: .serif)).textSelection(.enabled)
+            Text(highlighted).font(.system(.title3)).textSelection(.enabled)
             if let after { Text(after).font(.caption).foregroundStyle(.tertiary) }
             if let spanish = line.spanish { Text(spanish) }
             ForEach(line.expressions, id: \.phrase) { expression in

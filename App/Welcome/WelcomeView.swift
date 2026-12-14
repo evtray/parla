@@ -157,7 +157,7 @@ private struct ProgressDots: View {
         HStack(spacing: 6) {
             ForEach(0..<total, id: \.self) { index in
                 Capsule()
-                    .fill(index <= current ? Theme.accent : Color.secondary.opacity(0.3))
+                    .fill(index <= current ? Color.theme(.texto) : Color.secondary.opacity(0.3))
                     .frame(width: 22, height: 4)
             }
         }
@@ -173,7 +173,7 @@ private struct ModeLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: symbol)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Color.theme(.texto))
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium))
@@ -195,7 +195,7 @@ private struct PermissionLine: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.title3)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Color.theme(.texto))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium))
@@ -247,7 +247,7 @@ private struct MenuBarHint: View {
                 Image(systemName: "wifi")
                 Image(systemName: "character.bubble")
                     .padding(4)
-                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.accent, lineWidth: 1.5))
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.theme(.texto), lineWidth: 1.5))
                 Text("12:30")
             }
             .font(.callout)

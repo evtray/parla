@@ -1,6 +1,6 @@
 import ParlaCore
 
-/// En qué lado de la tarjeta está el inglés: es lo que va en serif y lo que se
+/// En qué lado de la tarjeta está el inglés: es lo que se estudia y lo que se
 /// copia. No siempre es el mismo campo: depende del modo y del caso.
 enum EnglishSide: Equatable {
     case source, result, both

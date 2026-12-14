@@ -13,7 +13,7 @@ struct SetupIssueRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: issue.item.symbol)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Color.theme(.texto))
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 4) {
                 Text(issue.item.title)
