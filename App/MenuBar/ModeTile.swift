@@ -49,15 +49,27 @@ struct ModeTile: View {
                 Text(model.title).font(.callout.weight(.medium))
                 Text(model.caption)
                     .font(.caption2)
-                    .foregroundStyle(model.isActive ? Color.theme(.fondo) : Color.secondary)
+                    .foregroundStyle(model.isActive ? Color.theme(.fondo) : Color.theme(.texto2))
             }
             .frame(maxWidth: .infinity, minHeight: 72)
-            .foregroundStyle(model.isActive ? Color.theme(.fondo) : Color.primary)
-            .background(model.isActive ? Color.theme(.texto) : Color.secondary.opacity(0.12),
-                        in: RoundedRectangle(cornerRadius: 10))
-            .contentShape(RoundedRectangle(cornerRadius: 10))
+            .foregroundStyle(model.isActive ? Color.theme(.fondo) : Color.theme(.texto))
+            .modifier(TileSurface(isActive: model.isActive))
+            .contentShape(RoundedRectangle(cornerRadius: ThemeRadius.recuadro))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(model.title), \(model.caption)")
+    }
+}
+
+/// Encendido, relleno `texto`; apagado, el recuadro del tema.
+private struct TileSurface: ViewModifier {
+    let isActive: Bool
+
+    func body(content: Content) -> some View {
+        if isActive {
+            content.background(Color.theme(.texto), in: RoundedRectangle(cornerRadius: ThemeRadius.recuadro))
+        } else {
+            content.box()
+        }
     }
 }

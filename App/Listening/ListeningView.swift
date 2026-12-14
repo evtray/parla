@@ -38,14 +38,9 @@ struct ListeningView: View {
                 player.togglePlayPause()
             }
             control("forward.fill", label: "Oración siguiente") { player.next() }
-            Button { player.isRepeating.toggle() } label: {
-                Image(systemName: "repeat")
-                    .font(.title3)
-                    .foregroundStyle(player.isRepeating ? Color.theme(.texto) : .secondary)
+            IconButton("repeat", help: "Repetir", isOn: player.isRepeating) {
+                player.isRepeating.toggle()
             }
-            .buttonStyle(.borderless)
-            .help("Repetir")
-            .accessibilityLabel("Repetir")
             .accessibilityValue(player.isRepeating ? "Encendido" : "Apagado")
 
             Spacer()
@@ -91,11 +86,6 @@ struct ListeningView: View {
 
     private func control(_ systemImage: String, label: String,
                          action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage).font(.title3)
-        }
-        .buttonStyle(.borderless)
-        .help(label)
-        .accessibilityLabel(label)
+        IconButton(systemImage, help: label, action: action)
     }
 }

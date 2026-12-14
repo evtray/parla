@@ -18,19 +18,19 @@ struct SetupIssueRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(issue.item.title)
                     .font(.callout.weight(.medium))
+                    .foregroundStyle(Color.theme(.texto))
                 Text(issue.reason)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.theme(.texto2))
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     if let title = issue.fix.buttonTitle {
-                        Button(title, action: act)
+                        Button(title, action: act).buttonStyle(.outline)
                     }
                     if issue.fix == .openScreenRecordingSettingsOrRelaunch {
-                        Button("Reabrir Parla") { setup.relaunch() }
+                        Button("Reabrir Parla") { setup.relaunch() }.buttonStyle(.outline)
                     }
                 }
-                .controlSize(.small)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
