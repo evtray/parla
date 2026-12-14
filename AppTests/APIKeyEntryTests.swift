@@ -64,3 +64,10 @@ private func keyField(_ streamer: any HTTPStreamer, saved: SavedKeys) -> APIKeyE
     #expect(saved.values == ["sk-ant-abc"])
     #expect(field.message == KeyCheck.unverified.message)
 }
+
+@Test func elMensajeDeLaClaveVaEnPeligroSiSalioMal() {
+    // Como en la bienvenida: rechazada o sin comprobar, en rojo; guardada, en gris.
+    #expect(KeyCheck.invalid.messageTone == .peligro)
+    #expect(KeyCheck.unverified.messageTone == .peligro)
+    #expect(KeyCheck.valid.messageTone == .texto2)
+}

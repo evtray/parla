@@ -110,8 +110,8 @@ struct SettingsSection: View {
                             .buttonStyle(.primary)
                         if keyEntry.isChecking { ProgressView().controlSize(.small) }
                     }
-                    if let message = keyEntry.message {
-                        Text(message).font(.caption).foregroundStyle(Color.theme(.texto2))
+                    if let outcome = keyEntry.outcome {
+                        Text(outcome.message).font(.caption).foregroundStyle(Color.theme(outcome.messageTone))
                     }
                     help("Se guarda en el Llavero de macOS, nunca en un archivo.")
                 }
