@@ -76,3 +76,37 @@ private func card(origin: String, kind: CaptureKind? = nil, source: String, resu
     #expect(HistorySelection.surviving(a, visible: [b]) == nil)
     #expect(HistorySelection.surviving(nil, visible: [a]) == nil)
 }
+
+@Test func unaCapturaLargaDeUnSoloParrafoTieneDeTituloSuPrimeraOracion() {
+    let long = String(repeating: "The quest giver waits by the old bridge. ", count: 8)
+    let capture = card(origin: "screen", kind: .understand, source: long, result: "Largo.")
+    #expect(capture.detailTitle == "The quest giver waits by the old bridge.")
+}
+
+@Test func unaCapturaLargaSinPuntoSeCortaEnUnaPalabraConPuntosSuspensivos() {
+    let long = String(repeating: "the quest giver waits by the old bridge and ", count: 8)
+    let capture = card(origin: "screen", kind: .understand, source: long, result: "Largo.")
+    let title = capture.detailTitle
+    #expect(title.hasSuffix("…"))
+    let cut = String(title.dropLast())
+    #expect(cut.count <= 120)
+    #expect(long.hasPrefix(cut))
+    // Corta entre palabras: lo que sigue en el original es un espacio y el corte no termina en uno.
+    #expect(long[long.index(long.startIndex, offsetBy: cut.count)] == " ")
+    #expect(cut.last != " ")
+}
+
+@Test func unaPrimeraOracionMuyLargaTambienSeCorta() {
+    let sentence = String(repeating: "word ", count: 60) + "end. Second sentence."
+    let capture = card(origin: "screen", kind: .understand, source: sentence, result: "Largo.")
+    #expect(capture.detailTitle.hasSuffix("…"))
+    #expect(capture.detailTitle.count <= 121)
+}
+
+@Test func unaCapturaConEstructuraTieneDeTituloLaPrimeraOracionDeSuPrimeraLinea() {
+    let list = card(origin: "screen", kind: .understand,
+                    source: "Open the gate. Then talk to Mira.\n\n- Gold\n- Silver",
+                    result: "Abre la puerta. Luego habla con Mira.\n\n- Oro\n- Plata")
+    #expect(list.showsCaptureBlocks)
+    #expect(list.detailTitle == "Open the gate.")
+}

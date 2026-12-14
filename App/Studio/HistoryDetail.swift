@@ -82,15 +82,46 @@ extension StoredCard {
             || plainOtherText.count > Self.titleLimit
     }
 
-    /// El inglés grande del detalle: la frase entera o, si la captura va en bloques, su primera línea.
+    /// El título de una captura en bloques no pasa de esto: el texto entero ya va debajo.
+    private static let blockTitleLimit = 120
+
+    /// El inglés grande del detalle: la frase entera o, si la captura va en bloques, la primera oración de su
+    /// primera línea, cortada en una palabra con «…» si es muy larga.
     var detailTitle: String { detailTitle(showsBlocks: showsCaptureBlocks) }
 
     /// Con `showsCaptureBlocks` ya calculado: la vista lo calcula una vez por pasada.
     func detailTitle(showsBlocks: Bool) -> String {
         guard showsBlocks else { return plainEnglishText }
-        return plainEnglishText
+        let line = plainEnglishText
             .split(separator: "\n", omittingEmptySubsequences: true)
             .first.map(String.init) ?? ""
+        return Self.shortened(Self.firstSentence(of: line), limit: Self.blockTitleLimit)
+    }
+
+    /// Hasta el primer «.», «!» o «?» seguido de un espacio (o del final): un «3.5» no corta.
+    private static func firstSentence(of line: String) -> String {
+        var index = line.startIndex
+        while index < line.endIndex {
+            let next = line.index(after: index)
+            if ".!?".contains(line[index]), next == line.endIndex || line[next].isWhitespace {
+                return String(line[..<next])
+            }
+            index = next
+        }
+        return line
+    }
+
+    /// Si pasa del límite, lo corta en el último espacio antes de él y le pone «…».
+    private static func shortened(_ text: String, limit: Int) -> String {
+        guard text.count > limit else { return text }
+        let head = text.prefix(limit)
+        // Si el límite cae justo antes de un espacio, la última palabra está entera.
+        let endsOnWord = text[head.endIndex].isWhitespace
+        let cut = endsOnWord ? head : head[..<(head.lastIndex(where: \.isWhitespace) ?? head.endIndex)]
+        var trimmed = cut
+        while trimmed.last?.isWhitespace == true { trimmed = trimmed.dropLast() }
+        // Una sola palabra más larga que el límite: se corta donde caiga.
+        return String(trimmed.isEmpty ? head : trimmed) + "…"
     }
 }
 
