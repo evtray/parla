@@ -30,7 +30,9 @@ struct NotebookEditorSheet: View {
                 SectionLabel("Nombre")
                 TextField("Nombre", text: $name,
                           prompt: Text("Ej.: AFK Journey").foregroundStyle(Color.theme(.texto3)))
-                    .themeField()
+                    .themedField()
+                    .font(.callout)
+                    .foregroundStyle(Color.theme(.texto))
             }
             VStack(alignment: .leading, spacing: 6) {
                 SectionLabel("De qué trata")
@@ -39,7 +41,9 @@ struct NotebookEditorSheet: View {
                               .foregroundStyle(Color.theme(.texto3)),
                           axis: .vertical)
                     .lineLimit(2...4)
-                    .themeField()
+                    .themedField()
+                    .font(.callout)
+                    .foregroundStyle(Color.theme(.texto))
             }
             HStack(spacing: 8) {
                 Spacer()
@@ -67,19 +71,5 @@ struct NotebookEditorSheet: View {
             Task { _ = await store.createNotebook(name: name, about: about) }
         }
         onDone()
-    }
-}
-
-private extension View {
-    /// Un campo del tema: fondo `campo` y borde fino `linea`, sin el anillo azul del sistema.
-    func themeField() -> some View {
-        let shape = RoundedRectangle(cornerRadius: ThemeRadius.aviso)
-        return textFieldStyle(.plain)
-            .font(.callout)
-            .foregroundStyle(Color.theme(.texto))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Color.theme(.campo), in: shape)
-            .overlay(shape.strokeBorder(Color.theme(.linea), lineWidth: 1))
     }
 }
