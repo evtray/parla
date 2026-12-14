@@ -40,7 +40,7 @@ struct StudioView: View {
             HistorySection(onHear: { state.hear($0) }, router: router)
         case .notebook(let entry):
             // Otro cuaderno es otra vista: no arrastra el estado del anterior.
-            NotebookDetailView(entry: entry, store: state.live.notebooks)
+            NotebookSection(entry: entry, store: state.live.notebooks, router: router)
                 .id(entry)
         case .settings:
             SettingsSection(state: state)

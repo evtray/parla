@@ -1,5 +1,4 @@
-import SwiftData
-import SwiftUI
+import Foundation
 
 enum NotebookListEntry: Hashable {
     case notebook(UUID)

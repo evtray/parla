@@ -58,7 +58,8 @@ enum HistoryDetailHeader {
     }
 }
 
-/// Qué frase sigue elegida cuando cambia lo que enseña la lista (un filtro, una búsqueda, una frase borrada).
+/// Qué frase sigue elegida cuando cambia lo que enseña la lista (un filtro, una búsqueda, una frase borrada). Los
+/// cuadernos lo usan igual con sus líneas.
 enum HistorySelection {
     /// Solo la que sigue a la vista: el detalle no enseña una frase que la lista ya no tiene.
     static func surviving(_ selected: UUID?, visible: [UUID]) -> UUID? {
