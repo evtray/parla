@@ -10,11 +10,6 @@ import AppKit
     #expect(Theme.contrastRatio(Theme.Palette.accentDark, Theme.Palette.onAccentDark) >= 4.5)
 }
 
-@Test func elTerracotaDelIconoNoServiriaParaTexto() {
-    // Por esto el acento de la interfaz no es el del icono.
-    #expect(Theme.contrastRatio(Theme.Palette.iconBackground, Theme.Palette.white) < 4.5)
-}
-
 @Test func elContrasteDeNegroSobreBlancoEsVeintiuno() {
     let ratio = Theme.contrastRatio(Theme.RGB(hex: 0x000000), Theme.RGB(hex: 0xFFFFFF))
     #expect(abs(ratio - 21) < 0.01)

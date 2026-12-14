@@ -35,8 +35,6 @@ enum Theme {
         static let accentDark = RGB(hex: 0xF0997B)
         static let onAccentLight = RGB(hex: 0xFFFFFF)
         static let onAccentDark = RGB(hex: 0x4A1B0C)
-        /// Más vivo que el acento: el icono no lleva texto pequeño encima.
-        static let iconBackground = RGB(hex: 0xD85A30)
         static let white = RGB(hex: 0xFFFFFF)
     }
 
