@@ -49,7 +49,8 @@ apps»)**. No es arreglar pantallas que molesten ni cambiar lo que hace la app.
 - Que los valores copiados en Parla se separen de `tema.json` sin que nadie se entere (§4).
 - Que un texto no llegue a AA (4,5:1) contra su fondo, en oscuro o en claro.
 - Perder algo que hoy funciona: filtros, favoritas, búsqueda, menú contextual (Escuchar, Copiar, Borrar), ⌘,
-  para Ajustes, crear, renombrar y borrar cuadernos, el aviso de configuración.
+  para Ajustes, crear, renombrar y borrar cuadernos, editar su «De qué trata», ver todas las líneas o solo las
+  guardadas, quitar una línea guardada, el aviso de configuración.
 - Que Estudio, junto a gcmon o PrintVault, siga pareciendo otra familia de app.
 
 ## 3. Restricciones
@@ -220,7 +221,10 @@ marcas verdes, `bien` con texto; el recuadro del atajo con borde `texto`.
     `FilterPills` de origen dentro de Favoritas; lo decide al ver la pantalla.
   - `CUADERNOS` con un `+` junto a la etiqueta para crear uno: cada cuaderno con su conteo de líneas guardadas, y
     «Sin cuaderno» al final, como ordena `NotebookList` hoy. Renombrar y borrar, en el menú contextual del
-    cuaderno **(Claude)**.
+    cuaderno **(Claude)**. Renombrar es «Editar…»: una hoja con el nombre y «De qué trata», la misma que crea un
+    cuaderno. Hoy los dos se editan en la cabecera del cuaderno, y «De qué trata» no es adorno:
+    `NotebookStore.context(...)` lo manda al modelo en la lectura en vivo, así que tiene que seguir editándose
+    **(Claude)**.
   - Ajustes, abajo y aparte, como hoy.
   - Elegido: fondo `seleccion` y barra de 2 px de `texto`, como `ListRow`.
 - **Lista** (unos 320 pt, línea a la derecha): `SearchField` arriba y `ListRow` por frase.
@@ -249,9 +253,11 @@ marcas verdes, `bien` con texto; el recuadro del atajo con borde `texto`.
 - **El aviso de configuración** (`SetupBanner`) es un `Banner` arriba del contenido, debajo de la barra.
 - **Estados vacíos:** una línea en `texto3` («Tus frases aparecerán aquí.», «Nada con este filtro.», «Nada
   coincide con “…”.»).
-- **Ventana angosta:** el mínimo de hoy (760 × 520) se queda. Por debajo de unos 900 pt de ancho, el menú lateral
-  se pliega a íconos de 56 pt, como en el tema. No hace falta apilar columnas: la ventana no baja de 760
-  **(Claude)**.
+- **Tamaño de la ventana:** Estudio abre a unos 1100 × 680 (hoy `WindowCoordinator` lo abre a 860 × 600) y
+  recuerda su tamaño y posición. El mínimo de hoy (760 × 520) se queda. **El menú lateral no se pliega a
+  íconos**, a diferencia del tema: casi todo lo que lleva son cuadernos que crea Edwin y, plegados, serían el
+  mismo ícono repetido y sin el `+`. Al angostarse, cede la lista (mínimo unos 260 pt) y luego el detalle; no se
+  apilan columnas porque la ventana no baja de 760 **(Claude)**.
 - `StudioRouter` crece para guardar la vista elegida del menú (un filtro del historial o un cuaderno), la frase
   elegida y Ajustes. Abrir Estudio en el Historial o en Ajustes desde el menú emergente sigue funcionando.
 
