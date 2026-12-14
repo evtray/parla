@@ -1,76 +1,72 @@
+import ParlaCore
 import SwiftUI
 
-/// La ventana principal: el historial y los ajustes, y más adelante el repaso
-/// y la práctica, como filas nuevas de la barra lateral.
+/// La ventana principal, como las demás apps de la suite: una barra con la marca a lo ancho, el menú lateral y, a
+/// su derecha, lo que el menú eligió.
 struct StudioView: View {
     @Bindable var state: AppState
     @Bindable var router: StudioRouter
 
-    /// Lo que la barra lateral muestra hoy; Task 8 la reescribe sobre `destination`.
-    private var section: StudioSection {
-        switch router.destination {
-        case .history: .history
-        case .notebook: .notebooks
-        case .settings: .settings
-        }
-    }
-
-    private func open(_ section: StudioSection) { router.open(section) }
-
-    /// La lista lleva el Historial y los Cuadernos: Ajustes vive abajo, aparte.
-    private var listSelection: Binding<StudioSection?> {
-        Binding(get: { section },
-                set: { if let section = $0 { open(section) } })
-    }
-
     var body: some View {
-        NavigationSplitView {
-            List(selection: listSelection) {
-                ForEach([StudioSection.history, .notebooks], id: \.self) { section in
-                    Label(section.title, systemImage: section.symbol).tag(section)
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                SidebarFooterButton(section: .settings, router: router)
-            }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190)
-        } detail: {
-            VStack(spacing: 0) {
-                SetupBanner(setup: state.setup) { open(.settings) }
-                switch section {
-                case .history: HistorySection(onHear: { state.hear($0) }, router: router)
-                case .notebooks: NotebooksSection(store: state.live.notebooks)
-                case .settings: SettingsSection(state: state)
-                }
+        VStack(spacing: 0) {
+            StudioTopBar()
+            SetupBanner(setup: state.setup) { router.open(.settings) }
+            HStack(spacing: 0) {
+                StudioSidebar(router: router, store: state.live.notebooks)
+                content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // La barra sube debajo de la barra de título transparente, junto a los semáforos.
+        .ignoresSafeArea(.container, edges: .top)
+        .background(Color.theme(.fondo))
         .frame(minWidth: 760, minHeight: 520)
         .background {
-            Button("Ajustes") { open(.settings) }
+            Button("Ajustes") { router.open(.settings) }
                 .keyboardShortcut(",", modifiers: .command)
                 .hidden()
         }
         .task { await state.setup.refresh() }
     }
+
+    @ViewBuilder
+    private var content: some View {
+        switch router.destination {
+        case .history:
+            HistorySection(onHear: { state.hear($0) }, router: router)
+        case .notebook(let entry):
+            // Otro cuaderno es otra vista: no arrastra el estado del anterior.
+            NotebookDetailView(entry: entry, store: state.live.notebooks)
+                .id(entry)
+        case .settings:
+            SettingsSection(state: state)
+        }
+    }
 }
 
-private struct SidebarFooterButton: View {
-    let section: StudioSection
-    @Bindable var router: StudioRouter
-
-    private var isCurrent: Bool { router.destination == .settings }
+/// La barra de arriba: una sola franja a lo ancho de la ventana (la columna lateral no la parte en dos), con la
+/// marca a la derecha de los semáforos y una línea debajo. Toda la franja arrastra la ventana.
+struct StudioTopBar: View {
+    /// Los semáforos ocupan hasta x = 69 en una ventana con título; la marca va después, con aire.
+    private static let trafficLightsInset: CGFloat = 84
+    static let height: CGFloat = 44
 
     var body: some View {
-        Button { router.open(section) } label: {
-            Label(section.title, systemImage: section.symbol)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(isCurrent ? Color.theme(.seleccion) : .clear,
-                            in: RoundedRectangle(cornerRadius: 6))
-                .contentShape(Rectangle())
+        HStack(spacing: 12) {
+            BrandMark()
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.plain)
-        .padding(10)
+        .padding(.leading, Self.trafficLightsInset)
+        .padding(.trailing, 14)
+        .frame(maxWidth: .infinity)
+        .frame(height: Self.height)
+        .contentShape(Rectangle())
+        .gesture(WindowDragGesture())
+        .allowsWindowActivationEvents(true)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Color.theme(.linea))
+                .frame(height: 1)
+        }
     }
 }

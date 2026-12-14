@@ -1,79 +1,42 @@
 import SwiftData
 import SwiftUI
 
-/// Un cuaderno: su nombre y su «De qué trata», editables, y las líneas
-/// guardadas con su contexto.
+/// Un cuaderno: su nombre, su «De qué trata» y las líneas guardadas con su contexto. Se elige en el menú lateral
+/// de Estudio, donde también se edita y se borra.
 struct NotebookDetailView: View {
     let entry: NotebookListEntry
     let store: NotebookStore
-    /// Vuelve a la lista: al pulsar «Cuadernos» y al borrar el cuaderno.
-    let onClose: () -> Void
 
     @Query private var notebooks: [Notebook]
-    @State private var name = ""
-    @State private var about = ""
     @State private var showsAll = false
-    @State private var confirmsDelete = false
 
     private var notebookID: UUID? {
         if case .notebook(let id) = entry { id } else { nil }
     }
 
+    private var notebook: Notebook? {
+        notebooks.first { $0.id == notebookID }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // La pila vive dentro de la columna de detalle, así que macOS no pone
-            // la flecha de regreso en la barra: el botón va aquí.
-            Button(action: onClose) { Label("Cuadernos", systemImage: "chevron.left") }
-                .buttonStyle(.link)
-            if let notebookID {
-                TextField("Nombre", text: $name)
+            if notebookID != nil {
+                Text(notebook?.name ?? "")
                     .font(.title2.weight(.semibold))
-                    .textFieldStyle(.plain)
-                    .onSubmit(commit)
-                TextField("De qué trata", text: $about, axis: .vertical)
-                    .lineLimit(1...4)
-                    .foregroundStyle(.secondary)
-                    .textFieldStyle(.plain)
-                    .onSubmit(commit)
-                    .onAppear { load(notebookID) }
+                if let about = notebook?.about, !about.isEmpty {
+                    Text(about).foregroundStyle(.secondary)
+                }
             } else {
                 Text("Sin cuaderno").font(.title2.weight(.semibold))
                 Text("Lo que se leyó sin elegir cuaderno.").foregroundStyle(.secondary)
             }
-            HStack {
-                Toggle("Ver todas las líneas", isOn: $showsAll).toggleStyle(.switch)
-                Spacer()
-                if notebookID != nil {
-                    Button("Borrar cuaderno", role: .destructive) { confirmsDelete = true }
-                }
-            }
-            .font(.callout)
+            Toggle("Ver todas las líneas", isOn: $showsAll)
+                .toggleStyle(.switch)
+                .font(.callout)
             Divider()
             NotebookLinesList(notebookID: notebookID, showsAll: showsAll, store: store)
         }
         .padding(20)
-        .onDisappear(perform: commit)
-        .confirmationDialog("¿Borrar «\(name)» y todas sus líneas?", isPresented: $confirmsDelete) {
-            Button("Borrar", role: .destructive) {
-                guard let notebookID else { return }
-                Task { await store.deleteNotebook(notebookID) }
-                onClose()
-            }
-        }
-    }
-
-    private func load(_ id: UUID) {
-        guard let notebook = notebooks.first(where: { $0.id == id }) else { return }
-        name = notebook.name
-        about = notebook.about
-    }
-
-    private func commit() {
-        guard let notebookID else { return }
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
-        let about = about.trimmingCharacters(in: .whitespacesAndNewlines)
-        Task { await store.updateNotebook(notebookID, name: name, about: about) }
     }
 }
 

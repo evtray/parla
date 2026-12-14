@@ -25,38 +25,12 @@ struct HistorySection: View {
     }
 
     var body: some View {
-        Group {
-            if cards.isEmpty {
-                ContentUnavailableView(
-                    "Tus frases aparecerán aquí",
-                    systemImage: "character.bubble",
-                    description: Text("Cada traducción, captura o subtítulo se guarda en el historial."))
-            } else if filtered.isEmpty, !search.isEmpty {
-                ContentUnavailableView.search(text: search)
-            } else if filtered.isEmpty {
-                ContentUnavailableView("Nada con este filtro",
-                                       systemImage: "line.3.horizontal.decrease.circle")
-            } else {
-                List(filtered) { card in
-                    HistoryRow(card: card) { toggleFavorite(card) }
-                        .contextMenu {
-                            Button("Escuchar") { onHear(card) }
-                            Button("Copiar el inglés") { copyEnglish(card) }
-                            Divider()
-                            Button("Borrar…", role: .destructive) { pendingDeletion = card }
-                        }
-                }
-            }
-        }
-        .searchable(text: $search, prompt: "Buscar en tus frases")
-        .toolbar {
-            ToolbarItemGroup {
-                Picker("Mostrar", selection: Binding(get: { filter },
-                                                    set: { router.select(.history($0)) })) {
-                    ForEach(HistoryFilter.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-            }
+        VStack(spacing: 0) {
+            SearchField("Buscar en tus frases", text: $search)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+            results
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .confirmationDialog("¿Borrar esta frase?",
                             isPresented: Binding(get: { pendingDeletion != nil },
@@ -65,6 +39,32 @@ struct HistorySection: View {
             Button("Borrar", role: .destructive) { delete(card) }
         } message: { _ in
             Text("No se puede deshacer.")
+        }
+    }
+
+    /// El filtro lo elige el menú lateral de Estudio.
+    @ViewBuilder
+    private var results: some View {
+        if cards.isEmpty {
+            ContentUnavailableView(
+                "Tus frases aparecerán aquí",
+                systemImage: "character.bubble",
+                description: Text("Cada traducción, captura o subtítulo se guarda en el historial."))
+        } else if filtered.isEmpty, !search.isEmpty {
+            ContentUnavailableView.search(text: search)
+        } else if filtered.isEmpty {
+            ContentUnavailableView("Nada con este filtro",
+                                   systemImage: "line.3.horizontal.decrease.circle")
+        } else {
+            List(filtered) { card in
+                HistoryRow(card: card) { toggleFavorite(card) }
+                    .contextMenu {
+                        Button("Escuchar") { onHear(card) }
+                        Button("Copiar el inglés") { copyEnglish(card) }
+                        Divider()
+                        Button("Borrar…", role: .destructive) { pendingDeletion = card }
+                    }
+            }
         }
     }
 
