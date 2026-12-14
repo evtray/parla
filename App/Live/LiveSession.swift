@@ -40,8 +40,9 @@ final class LiveSession {
     private(set) var state: LiveSessionState = .stopped
     /// La más nueva primero.
     private(set) var lines: [LiveLineState] = []
-    /// «No encontré texto en el recuadro» tras un «Leer ahora» vacío.
-    private(set) var notice: String?
+    /// Lo último que hay que avisar fuera de las líneas: un fallo al leer o al
+    /// guardar, o «No encontré texto en el recuadro» tras un «Leer ahora» vacío.
+    private(set) var notice: LiveNotice?
 
     /// La traducción de la línea más nueva que ya la tiene, para A y C.
     var latestSpanish: String? {
@@ -101,11 +102,11 @@ final class LiveSession {
             text = try await read(frames.snapshot())
         } catch {
             Log.pipeline.error("lectura en vivo: no se pudo leer el recuadro: \(error.localizedDescription)")
-            notice = "No se pudo leer el recuadro"
+            notice = .error("No se pudo leer el recuadro")
             return
         }
         guard let line = detector.force(text) else {
-            notice = "No encontré texto en el recuadro"
+            notice = .info("No encontré texto en el recuadro")
             return
         }
         await add(line)
@@ -133,7 +134,7 @@ final class LiveSession {
                 translation = try? await translator.explain(line.english, context: context)
             }
             guard let translation, let index = lines.firstIndex(where: { $0.id == id }) else {
-                notice = "No se pudo guardar la línea"
+                notice = .error("No se pudo guardar la línea")
                 return
             }
             lines[index].status = .translated(translation)
@@ -254,5 +255,23 @@ final class LiveSession {
         case .network?: "Sin conexión"
         default: "No se pudo traducir"
         }
+    }
+}
+
+/// Un aviso del panel de la lectura en vivo. Un fallo va en la franja de
+/// peligro; lo demás, en gris: un recuadro sin texto no es un error.
+enum LiveNotice: Equatable {
+    case info(String)
+    case error(String)
+
+    var message: String {
+        switch self {
+        case .info(let message), .error(let message): message
+        }
+    }
+
+    var isError: Bool {
+        if case .error = self { return true }
+        return false
     }
 }

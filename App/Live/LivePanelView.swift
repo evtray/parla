@@ -55,7 +55,11 @@ struct LivePanelView: View {
                     .foregroundStyle(Color.theme(.texto2))
             }
             if let notice = session.notice {
-                Text(notice).font(.callout).foregroundStyle(Color.theme(.texto2))
+                if notice.isError {
+                    Banner(tone: .danger) { Text(notice.message) }
+                } else {
+                    Text(notice.message).font(.callout).foregroundStyle(Color.theme(.texto2))
+                }
             }
 
             Divider()

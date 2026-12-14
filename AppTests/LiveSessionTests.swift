@@ -248,7 +248,20 @@ private func feed(_ frames: FakeFrameSource, _ script: TextScript, _ count: Int)
                                        translator: FakeLiveTranslator(), frames: FakeFrameSource())
     session.start()
     await session.readNow()
-    #expect(session.notice == "No encontré texto en el recuadro")
+    // No es un fallo: va en gris, no en la franja de peligro.
+    #expect(session.notice == .info("No encontré texto en el recuadro"))
+    #expect(session.lines.isEmpty)
+}
+
+@MainActor @Test func siNoSePuedeLeerElRecuadroAvisaDeUnError() async throws {
+    let script = TextScript()
+    script.failure = CocoaError(.fileReadUnknown)
+    let (session, _) = try makeSession(rhythm: .onDemand, script: script,
+                                       translator: FakeLiveTranslator(), frames: FakeFrameSource())
+    session.start()
+    await session.readNow()
+    #expect(session.notice == .error("No se pudo leer el recuadro"))
+    #expect(session.notice?.isError == true)
     #expect(session.lines.isEmpty)
 }
 

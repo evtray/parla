@@ -3,7 +3,8 @@ import ParlaCore
 
 /// La vista «Bloques» de una captura: el original entero y, debajo, el
 /// resultado entero, marcado con una barra de 2 pt del color del texto, como
-/// la fila elegida. La usan la tarjeta del panel y el detalle del historial.
+/// la fila elegida. La usa la tarjeta del panel; la usará también el detalle
+/// del historial.
 struct CaptureBlocksView: View {
     let source: String
     let result: String
