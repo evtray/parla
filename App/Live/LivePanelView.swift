@@ -37,10 +37,10 @@ struct LivePanelView: View {
                 Button("Leer ahora") { Task { await session.readNow() } }
             }
             HStack(spacing: 6) {
-                Image(systemName: "text.viewfinder").foregroundStyle(.secondary)
+                Image(systemName: "text.viewfinder").foregroundStyle(Color.theme(.texto2))
                 Text(controller.sourceName).lineLimit(1)
-                Text("·").foregroundStyle(.secondary)
-                Image(systemName: "book.closed").foregroundStyle(.secondary)
+                Text("·").foregroundStyle(Color.theme(.texto2))
+                Image(systemName: "book.closed").foregroundStyle(Color.theme(.texto2))
                 Text(controller.notebookName).lineLimit(1)
                 Spacer()
                 Button("Cambiar") { controller.reconfigure() }
@@ -52,10 +52,10 @@ struct LivePanelView: View {
             if case .paused(let reason) = session.state {
                 Label(reason.message, systemImage: "pause.circle")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.theme(.texto2))
             }
             if let notice = session.notice {
-                Text(notice).font(.callout).foregroundStyle(.secondary)
+                Text(notice).font(.callout).foregroundStyle(Color.theme(.texto2))
             }
 
             Divider()
@@ -64,7 +64,7 @@ struct LivePanelView: View {
                      ? "Las líneas nuevas del recuadro aparecerán aquí."
                      : "Pulsa «Leer ahora» o ⌃⌥R cuando haya texto en el recuadro.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.theme(.texto2))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Spacer()
             } else {
@@ -96,13 +96,13 @@ private struct LiveLineRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(line.english)
                 .font(.system(.callout))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.texto2))
                 .textSelection(.enabled)
             switch line.status {
             case .translating:
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
-                    Text("Traduciendo…").foregroundStyle(.secondary)
+                    Text("Traduciendo…").foregroundStyle(Color.theme(.texto2))
                 }
             case .translated(let translation):
                 Text(translation.spanish).textSelection(.enabled)
@@ -126,8 +126,8 @@ private struct LiveLineRow: View {
                 .font(.caption)
             case .untranslated(let reason):
                 HStack {
-                    Text("sin traducir").italic().foregroundStyle(.secondary)
-                    Text("· \(reason)").font(.caption).foregroundStyle(.secondary)
+                    Text("sin traducir").italic().foregroundStyle(Color.theme(.texto2))
+                    Text("· \(reason)").font(.caption).foregroundStyle(Color.theme(.texto2))
                     Spacer()
                     Button("Reintentar", action: retry).buttonStyle(.borderless).font(.caption)
                 }

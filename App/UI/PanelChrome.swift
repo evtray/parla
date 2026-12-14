@@ -1,3 +1,4 @@
+import ParlaCore
 import SwiftUI
 
 /// El marco común de los paneles flotantes: un fondo continuo con borde y una
@@ -17,31 +18,30 @@ struct PanelChrome<Status: View, Content: View>: View {
 
     @Environment(FloatingPanelHandle.self) private var panel: FloatingPanelHandle?
 
-    static var cornerRadius: CGFloat { 16 }
-
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+        // Sólido, sin cristal: el texto se lee igual sobre cualquier app. El
+        // borde `lineaFuerte` lo separa de una app del mismo color de fondo; la
+        // sombra la pone macOS.
+        let shape = RoundedRectangle(cornerRadius: ThemeRadius.tarjeta)
         VStack(spacing: 0) {
             header
-            Divider().opacity(0.6)
+            Rectangle()
+                .fill(Color.theme(.linea))
+                .frame(height: 1)
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(.thickMaterial, in: shape)
+        .foregroundStyle(Color.theme(.texto))
+        .background(Color.theme(.fondo), in: shape)
         .clipShape(shape)
-        .overlay {
-            // Doble filo: oscuro por fuera para separarlo de lo que haya
-            // detrás, claro por dentro para que no se funda con el cristal.
-            shape.strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
-            shape.inset(by: 1).strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
-        }
+        .overlay(shape.strokeBorder(Color.theme(.lineaFuerte), lineWidth: 1))
     }
 
     private var header: some View {
         HStack(spacing: 8) {
             Image(systemName: "line.3.horizontal")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.theme(.texto3))
                 .help("Arrastra para mover el panel")
             Text(title)
                 .font(.callout.weight(.semibold))
@@ -49,24 +49,21 @@ struct PanelChrome<Status: View, Content: View>: View {
             status()
             Spacer(minLength: 8)
             if let panel {
-                PanelIconButton(
-                    systemImage: panel.isExpanded
-                        ? "arrow.down.right.and.arrow.up.left"
-                        : "arrow.up.left.and.arrow.down.right",
-                    help: panel.isExpanded ? "Volver al tamaño de antes" : "Ampliar el panel"
-                ) { panel.toggleExpanded() }
+                IconButton(panel.isExpanded
+                               ? "arrow.down.right.and.arrow.up.left"
+                               : "arrow.up.left.and.arrow.down.right",
+                           help: panel.isExpanded ? "Volver al tamaño de antes" : "Ampliar el panel",
+                           size: 24) { panel.toggleExpanded() }
             }
             if let onClose {
-                PanelIconButton(systemImage: "xmark",
-                                help: closeDisabledReason ?? "Cerrar el panel",
-                                action: onClose)
+                IconButton("xmark", help: closeDisabledReason ?? "Cerrar el panel", size: 24,
+                           action: onClose)
                     .disabled(closeDisabledReason != nil)
             }
         }
         .padding(.leading, 14)
         .padding(.trailing, 8)
         .frame(height: 38)
-        .background(Color.primary.opacity(0.04))
         // Toda la franja es asa, también el título y los huecos.
         .contentShape(Rectangle())
         .gesture(WindowDragGesture())
@@ -83,49 +80,14 @@ extension PanelChrome where Status == EmptyView {
     }
 }
 
-/// Un botón de icono de la cabecera, con su resalte al pasar el ratón.
-struct PanelIconButton: View {
-    let systemImage: String
-    let help: String
-    let action: () -> Void
-
-    @State private var hovering = false
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 11, weight: .semibold))
-                .frame(width: 24, height: 24)
-                .background(Color.primary.opacity(hovering && isEnabled ? 0.1 : 0),
-                            in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(isEnabled ? .secondary : .quaternary)
-        .onHover { hovering = $0 }
-        .help(help)
-        .accessibilityLabel(help)
-    }
-}
-
-/// El indicador de que la escucha está encendida.
+/// El indicador de que la escucha está encendida. No es rojo: en el tema el
+/// rojo es para lo que salió mal.
 struct ListeningBadge: View {
     var body: some View {
-        HStack(spacing: 5) {
-            Circle().fill(.red).frame(width: 6, height: 6)
-            Text("Escuchando").font(.caption).foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-extension View {
-    /// El fondo de una tarjeta dentro del panel. Sólido y con filo: un material
-    /// sobre otro material se ve turbio y no separa una tarjeta de la otra.
-    func panelCard() -> some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        return background(Color(nsColor: .controlBackgroundColor).opacity(0.75), in: shape)
-            .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+        Badge("ESCUCHANDO", tone: .strong, showsDot: true)
+            // Un elemento nuevo encima del de la insignia: VoiceOver no deletrea
+            // las mayúsculas.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Escuchando")
     }
 }

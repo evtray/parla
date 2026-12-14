@@ -1,3 +1,4 @@
+import ParlaCore
 import SwiftUI
 
 struct PanelView: View {
@@ -30,7 +31,7 @@ struct PanelView: View {
                 if !state.partialText.isEmpty {
                     Text(state.partialText)
                         .font(.callout)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Color.theme(.texto3))
                         .lineLimit(2)
                 }
 
@@ -41,18 +42,18 @@ struct PanelView: View {
                 }
 
                 if let error = state.captureError {
-                    Text(error).font(.callout).foregroundStyle(.red)
+                    Banner(tone: .danger) { Text(error) }
                 }
 
                 if let warning = state.silentInputWarning {
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.theme(.texto2))
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let error = state.setupError {
-                    Text(error).font(.callout).foregroundStyle(.red)
+                    Banner(tone: .danger) { Text(error) }
                 }
 
                 if showsQueue {

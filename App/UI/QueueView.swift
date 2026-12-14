@@ -13,9 +13,7 @@ struct QueueView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(total == 1 ? "1 frase en cola" : "\(total) frases en cola")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+            SectionLabel(total == 1 ? "1 frase en cola" : "\(total) frases en cola")
 
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(utterances) { utterance in
@@ -23,12 +21,12 @@ struct QueueView: View {
                         .font(.callout)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.theme(.texto2))
                 }
                 if total > utterances.count {
                     Text("y \(total - utterances.count) más")
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Color.theme(.texto3))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -36,30 +34,27 @@ struct QueueView: View {
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.theme(.texto2))
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack(spacing: 8) {
-                Button(action: onSend) {
-                    if isSending {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.small)
-                            Text("Traduciendo…")
-                        }
-                    } else {
-                        Text("Traducir (\(total))")
-                    }
+                // La acción principal del panel. El indicador va fuera de la
+                // píldora: el del sistema no toma el color de su letra.
+                Button(isSending ? "Traduciendo…" : "Traducir (\(total))", action: onSend)
+                    .buttonStyle(.primary)
+                    .disabled(isSending)
+                if isSending {
+                    ProgressView().controlSize(.small)
                 }
-                .disabled(isSending)
 
                 Button("Descartar", action: onDiscard)
+                    .buttonStyle(.outline)
                     .disabled(isSending)
             }
-            .controlSize(.small)
         }
         .padding(14)
-        .panelCard()
+        .box(radius: ThemeRadius.tarjeta)
     }
 }
 
@@ -72,7 +67,7 @@ struct SummaryView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Patrones de esta sesión", systemImage: "chart.line.uptrend.xyaxis")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.texto2))
 
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -83,6 +78,6 @@ struct SummaryView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+        .box(radius: ThemeRadius.tarjeta)
     }
 }

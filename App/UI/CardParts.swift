@@ -8,12 +8,12 @@ struct CardSkeleton: View {
             RoundedRectangle(cornerRadius: 4).frame(height: 22)
             RoundedRectangle(cornerRadius: 4).frame(height: 12).padding(.trailing, 60)
         }
-        .foregroundStyle(.quaternary)
+        .foregroundStyle(Color.theme(.lineaFuerte))
         .redacted(reason: .placeholder)
     }
 }
 
-/// El porqué, en viñetas.
+/// El porqué, en viñetas, en el gris de lo secundario.
 struct WhyList: View {
     let lines: [String]
 
@@ -26,22 +26,20 @@ struct WhyList: View {
                 }
             }
         }
+        .foregroundStyle(Color.theme(.texto2))
     }
 }
 
-/// El vocabulario. En filas que saltan de línea: una captura larga trae hasta
-/// cinco términos y no caben en una fila del panel.
+/// El vocabulario, en insignias con el significado en la ayuda del puntero.
+/// En filas que saltan de línea: una captura larga trae hasta cinco términos y
+/// no caben en una fila del panel.
 struct VocabChips: View {
     let vocab: [VocabTerm]
 
     var body: some View {
         FlowLayout {
             ForEach(Array(vocab.enumerated()), id: \.offset) { _, term in
-                Text(term.term)
-                    .font(.caption.weight(.medium))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(.tint.opacity(0.15), in: Capsule())
+                Badge(term.term)
                     .help(term.meaning)
             }
         }
