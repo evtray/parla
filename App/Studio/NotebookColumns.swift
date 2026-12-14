@@ -151,7 +151,7 @@ private struct NotebookLineRow: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(line.spanish ?? "sin traducir")
                 .font(.callout)
-                .foregroundStyle(Color.theme(.texto3))
+                .rowSecondaryText()
                 .lineLimit(1)
         }
         .padding(.horizontal, 14)

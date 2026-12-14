@@ -25,15 +25,6 @@ private func leerTema() throws -> [String: Any] {
     return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
 }
 
-@Test(arguments: [ThemeToken.texto, .texto2, .texto3, .peligro, .bien])
-func elTextoLlegaAAA(_ token: ThemeToken) {
-    for mode in [ColorMode.dark, .light] {
-        for fondo in [ThemeToken.fondo, .tarjeta] {
-            #expect(ThemeContrast.ratio(token.hex(mode), fondo.hex(mode)) >= 4.5)
-        }
-    }
-}
-
 @Test func negroSobreBlancoEsVeintiuno() {
     #expect(abs(ThemeContrast.ratio(0x000000, 0xFFFFFF) - 21) < 0.01)
 }
@@ -68,4 +59,31 @@ func losTonosDelLogoSonLosDelTema() throws {
     let parla = try #require(familias.first { $0["clave"] as? String == "parla" })
     let tonos = try #require(parla["tonos"] as? [String]).compactMap(hexValue)
     #expect(tonos == BrandTones.front)
+}
+
+/// Las superficies de siempre, donde puede ir cualquier texto.
+private let superficies: [ThemeToken] = [.fondo, .tarjeta, .fondoLateral, .campo]
+/// Una fila elegida o bajo el puntero: ahí el texto secundario sube de `texto3` a `texto2`.
+private let resaltadas: [ThemeToken] = [.seleccion, .hover]
+
+@Test(arguments: [ThemeToken.texto, .texto2, .texto3, .peligro, .bien])
+func elTextoLlegaAAEnLasSuperficies(_ token: ThemeToken) {
+    for mode in [ColorMode.dark, .light] {
+        for fondo in superficies {
+            let ratio = ThemeContrast.ratio(token.hex(mode), fondo.hex(mode))
+            #expect(ratio >= 4.5, "\(token.rawValue) sobre \(fondo.rawValue) en \(mode): \(ratio)")
+        }
+    }
+}
+
+// `peligro` y `bien` no se prueban en las filas resaltadas: el rojo y el verde nunca van en una fila elegida ni
+// bajo el puntero.
+@Test(arguments: [ThemeToken.texto, .texto2])
+func elTextoLlegaAAEnUnaFilaResaltada(_ token: ThemeToken) {
+    for mode in [ColorMode.dark, .light] {
+        for fondo in resaltadas {
+            let ratio = ThemeContrast.ratio(token.hex(mode), fondo.hex(mode))
+            #expect(ratio >= 4.5, "\(token.rawValue) sobre \(fondo.rawValue) en \(mode): \(ratio)")
+        }
+    }
 }

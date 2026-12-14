@@ -194,7 +194,7 @@ private struct SidebarRow: View {
                 if let count {
                     Text(verbatim: "\(count)")
                         .font(.figure(.caption))
-                        .foregroundStyle(Color.theme(.texto3))
+                        .rowSecondaryText()
                 }
             }
             .font(.callout)

@@ -16,7 +16,7 @@ struct HistoryRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Group {
                     if card.plainEnglishText.isEmpty {
-                        Text("(sin traducción)").foregroundStyle(Color.theme(.texto3))
+                        Text("(sin traducción)").rowSecondaryText()
                     } else {
                         Text(flat(card.plainEnglishText)).foregroundStyle(Color.theme(.texto))
                     }
@@ -35,7 +35,7 @@ struct HistoryRow: View {
                         .fixedSize()
                 }
                 .font(.callout)
-                .foregroundStyle(Color.theme(.texto3))
+                .rowSecondaryText()
             }
             VStack(alignment: .trailing, spacing: 6) {
                 Badge(HistoryDetailHeader.badge(origin: card.origin))
