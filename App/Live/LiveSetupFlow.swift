@@ -25,6 +25,8 @@ struct LiveSetupFlow: View {
         }
         .padding(20)
         .frame(width: 460, height: 420, alignment: .topLeading)
+        // El fondo sólido del panel (spec §8.5): sin él, el recuadro quedaba sobre el gris de la ventana del sistema.
+        .background(Color.theme(.fondo))
         .onChange(of: flow.nextStep) { _, step in
             if step == nil, let setup = flow.setup { controller.start(setup) }
         }
@@ -56,6 +58,9 @@ struct LiveSetupFlow: View {
                 }
                 .buttonStyle(.plain)
             }
+            // Sin el gris de la lista del sistema: las filas van sobre el fondo del panel.
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
         }
     }
 
@@ -91,18 +96,23 @@ struct LiveSetupFlow: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.theme(.texto2))
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .frame(height: 140)
-            GroupBox("Nuevo cuaderno") {
-                VStack(alignment: .leading) {
-                    TextField("Nombre", text: $newName)
-                    TextField("De qué trata", text: $newAbout,
-                              prompt: Text("Ej.: RPG de fantasía; Maren es la capitana…"),
-                              axis: .vertical)
-                        .lineLimit(2...3)
-                    Button("Crear y empezar") { create() }
-                        .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+            // Un recuadro del tema en lugar del `GroupBox` gris del sistema.
+            VStack(alignment: .leading) {
+                SectionLabel("Nuevo cuaderno")
+                TextField("Nombre", text: $newName)
+                TextField("De qué trata", text: $newAbout,
+                          prompt: Text("Ej.: RPG de fantasía; Maren es la capitana…"),
+                          axis: .vertical)
+                    .lineLimit(2...3)
+                Button("Crear y empezar") { create() }
+                    .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .box()
         }
     }
 
