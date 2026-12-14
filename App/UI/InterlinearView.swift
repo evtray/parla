@@ -85,3 +85,13 @@ struct InterlinearView: View {
     private var sourceFont: Font { sourceIsEnglish ? .system(.body) : .body }
     private var resultFont: Font { resultIsEnglish ? .system(.callout) : .callout }
 }
+
+/// Se eligió «Intercalado» y la captura no se deja: va encima de los bloques, en el panel y en el historial.
+struct InterlinearUnavailableNote: View {
+    var body: some View {
+        Text("Esta captura no se puede intercalar: el original y la traducción no tienen la misma forma.")
+            .font(.caption)
+            .foregroundStyle(Color.theme(.texto3))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}

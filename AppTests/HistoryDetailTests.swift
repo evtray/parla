@@ -29,6 +29,15 @@ import ParlaCore
     #expect(text == "13 DIC · 14:32")
 }
 
+@Test func laFechaVaEnEspanolAunqueLaMacEsteEnOtroIdioma() {
+    // Sin `locale`: lo que usa la app.
+    let date = ISO8601DateFormatter().date(from: "2026-12-13T20:32:00Z")!
+    let guatemala = TimeZone(identifier: "America/Guatemala")!
+    #expect(HistoryDetailHeader.label(origin: "voice", kind: nil, date: date, timeZone: guatemala)
+            == "VOZ · 13 DIC 2026 · 14:32")
+    #expect(HistoryDetailHeader.rowDate(date, timeZone: guatemala) == "13 DIC · 14:32")
+}
+
 private func card(origin: String, kind: CaptureKind? = nil, source: String, result: String) -> StoredCard {
     StoredCard(id: UUID(), source: source, result: result, why: [], createdAt: Date(),
                origin: origin, kind: kind?.rawValue, vocab: [])

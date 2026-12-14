@@ -156,12 +156,7 @@ struct CaptureCardView: View {
                                 sourceIsEnglish: side.sourceIsEnglish,
                                 resultIsEnglish: side.resultIsEnglish)
             } else {
-                if layout == .interlinear {
-                    Text("Esta captura no se puede intercalar: el original y la traducción no tienen la misma forma.")
-                        .font(.caption)
-                        .foregroundStyle(Color.theme(.texto3))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                if layout == .interlinear { InterlinearUnavailableNote() }
                 CaptureBlocksView(source: card.source, result: card.result, kind: card.kind, side: side)
             }
 

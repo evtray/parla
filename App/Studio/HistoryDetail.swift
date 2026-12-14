@@ -1,6 +1,7 @@
 import Foundation
 import ParlaCore
 import SwiftUI
+import Synchronization
 
 /// Los textos de la cabecera del detalle y de la fila: el origen en mayúsculas, la fecha y la hora, para SF Mono.
 enum HistoryDetailHeader {
@@ -13,38 +14,47 @@ enum HistoryDetailHeader {
         }
     }
 
+    /// Toda la interfaz está en español: el mes también, aunque la Mac esté en otro idioma.
+    static let spanish = Locale(identifier: "es_ES")
+
     /// `VOZ · 13 DIC 2026 · 14:32`. Una captura dice su caso en lugar de «CAPTURA».
     static func label(origin: String, kind: String?, date: Date,
-                      locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+                      locale: Locale = spanish, timeZone: TimeZone = .current) -> String {
         let name = origin == "screen"
             ? kind.flatMap(CaptureKind.init(rawValue:))?.title.uppercased() ?? badge(origin: origin)
             : badge(origin: origin)
-        return [name,
-                format(date, "d", locale, timeZone) + " " + month(date, locale, timeZone) + " "
-                    + format(date, "yyyy", locale, timeZone),
-                format(date, "HH:mm", locale, timeZone)]
-            .joined(separator: " · ")
+        let p = parts(date, locale, timeZone)
+        return "\(name) · \(p.day) \(p.month) \(p.year) · \(p.time)"
     }
 
     /// La fecha de la fila, sin el año: `13 DIC · 14:32`.
-    static func rowDate(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
-        format(date, "d", locale, timeZone) + " " + month(date, locale, timeZone) + " · "
-            + format(date, "HH:mm", locale, timeZone)
+    static func rowDate(_ date: Date, locale: Locale = spanish, timeZone: TimeZone = .current) -> String {
+        let p = parts(date, locale, timeZone)
+        return "\(p.day) \(p.month) · \(p.time)"
     }
 
-    /// El mes abreviado en mayúsculas y sin el punto que le pone el español («dic.»).
-    private static func month(_ date: Date, _ locale: Locale, _ timeZone: TimeZone) -> String {
-        format(date, "MMM", locale, timeZone)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "."))
-            .uppercased(with: locale)
-    }
+    /// Un formateador por idioma y zona: la lista pide una fecha por fila en cada pasada.
+    private static let formatters = Mutex<[String: DateFormatter]>([:])
 
-    private static func format(_ date: Date, _ pattern: String, _ locale: Locale, _ timeZone: TimeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.timeZone = timeZone
-        formatter.dateFormat = pattern
-        return formatter.string(from: date)
+    /// El día, el mes abreviado en mayúsculas y sin el punto que le pone el español («dic.»), el año y la hora.
+    private static func parts(_ date: Date, _ locale: Locale,
+                              _ timeZone: TimeZone) -> (day: String, month: String, year: String, time: String) {
+        let text = formatters.withLock { cache in
+            let key = locale.identifier + "|" + timeZone.identifier
+            let formatter = cache[key] ?? {
+                let formatter = DateFormatter()
+                formatter.locale = locale
+                formatter.timeZone = timeZone
+                formatter.dateFormat = "d|MMM|yyyy|HH:mm"
+                cache[key] = formatter
+                return formatter
+            }()
+            return formatter.string(from: date)
+        }
+        let fields = text.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        guard fields.count == 4 else { return (text, "", "", "") }
+        let month = fields[1].trimmingCharacters(in: CharacterSet(charactersIn: ".")).uppercased(with: locale)
+        return (fields[0], month, fields[2], fields[3])
     }
 }
 
@@ -72,8 +82,11 @@ extension StoredCard {
     }
 
     /// El inglés grande del detalle: la frase entera o, si la captura va en bloques, su primera línea.
-    var detailTitle: String {
-        guard showsCaptureBlocks else { return plainEnglishText }
+    var detailTitle: String { detailTitle(showsBlocks: showsCaptureBlocks) }
+
+    /// Con `showsCaptureBlocks` ya calculado: la vista lo calcula una vez por pasada.
+    func detailTitle(showsBlocks: Bool) -> String {
+        guard showsBlocks else { return plainEnglishText }
         return plainEnglishText
             .split(separator: "\n", omittingEmptySubsequences: true)
             .first.map(String.init) ?? ""
@@ -97,20 +110,22 @@ struct HistoryDetail: View {
     }
 
     /// Un subtítulo no trae porqué ni vocabulario: entonces no hay raya ni nada debajo.
-    private var hasContent: Bool {
-        captureKind == .correct || !card.why.isEmpty || !card.vocab.isEmpty || card.showsCaptureBlocks
+    private func hasContent(showsBlocks: Bool) -> Bool {
+        captureKind == .correct || !card.why.isEmpty || !card.vocab.isEmpty || showsBlocks
     }
 
     var body: some View {
+        // Una vez por pasada: lee el Markdown de los dos textos.
+        let showsBlocks = card.showsCaptureBlocks
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                header
-                if hasContent {
+                header(showsBlocks: showsBlocks)
+                if hasContent(showsBlocks: showsBlocks) {
                     Rectangle()
                         .fill(Color.theme(.linea))
                         .frame(height: 1)
                         .padding(.vertical, 20)
-                    content
+                    content(showsBlocks: showsBlocks)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,27 +134,29 @@ struct HistoryDetail: View {
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private func header(showsBlocks: Bool) -> some View {
+        let title = card.detailTitle(showsBlocks: showsBlocks)
+        return VStack(alignment: .leading, spacing: 0) {
             Text(HistoryDetailHeader.label(origin: card.origin, kind: card.kind, date: card.createdAt))
                 .font(.label)
                 .tracking(0.6)
                 .foregroundStyle(Color.theme(.texto3))
 
             Group {
-                if card.detailTitle.isEmpty {
+                if title.isEmpty {
                     Text("(sin traducción)").foregroundStyle(Color.theme(.texto3))
                 } else {
-                    Text(card.detailTitle).foregroundStyle(Color.theme(.texto))
+                    Text(title).foregroundStyle(Color.theme(.texto))
                 }
             }
-            .font(.system(.title2).weight(.semibold))
+            // `.title` es de 22 pt en la Mac, lo que pide la cabecera de detalle del tema.
+            .font(.system(.title).weight(.semibold))
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 10)
 
             // En bloques, el otro texto va entero abajo con su nombre.
-            if !card.showsCaptureBlocks, !card.plainOtherText.isEmpty {
+            if !showsBlocks, !card.plainOtherText.isEmpty {
                 Text(card.plainOtherText)
                     .foregroundStyle(Color.theme(.texto2))
                     .textSelection(.enabled)
@@ -163,7 +180,7 @@ struct HistoryDetail: View {
         }
     }
 
-    private var content: some View {
+    private func content(showsBlocks: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             if captureKind == .correct, card.why.isEmpty {
                 Label("Nada que corregir", systemImage: "checkmark.circle.fill")
@@ -177,13 +194,13 @@ struct HistoryDetail: View {
                 VocabChips(vocab: card.vocab.map { VocabTerm(term: $0.term, meaning: $0.meaning) })
             }
 
-            if let captureKind, card.showsCaptureBlocks {
+            if let captureKind, showsBlocks {
                 capture(captureKind)
             }
         }
     }
 
-    /// Como en el panel: intercalada si se eligió así y se puede; si no, en bloques.
+    /// Como en el panel: intercalada si se eligió así y se puede; si no, el aviso y los bloques.
     @ViewBuilder
     private func capture(_ kind: CaptureKind) -> some View {
         let side = card.englishSide
@@ -192,7 +209,10 @@ struct HistoryDetail: View {
                             sourceIsEnglish: side.sourceIsEnglish,
                             resultIsEnglish: side.resultIsEnglish)
         } else {
-            CaptureBlocksView(source: card.source, result: card.result, kind: kind, side: side)
+            VStack(alignment: .leading, spacing: 12) {
+                if layout == .interlinear { InterlinearUnavailableNote() }
+                CaptureBlocksView(source: card.source, result: card.result, kind: kind, side: side)
+            }
         }
     }
 }
