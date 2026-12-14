@@ -12,8 +12,9 @@ struct SetupIssueRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
+            // Un pendiente es un aviso, no un error: su ícono en `texto2` (spec §8.3). `SetupIssue` no trae gravedad.
             Image(systemName: issue.item.symbol)
-                .foregroundStyle(Color.theme(.texto))
+                .foregroundStyle(Color.theme(.texto2))
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 4) {
                 Text(issue.item.title)
