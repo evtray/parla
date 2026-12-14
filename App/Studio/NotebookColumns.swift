@@ -61,8 +61,10 @@ private struct NotebookColumns: View {
                         .fill(Color.theme(.linea))
                         .frame(width: 1)
                 }
+            // La lista cede primero (hasta 260) y después el detalle: a 760 pt no se corta su fila de acciones.
             detail(visible)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .layoutPriority(1)
         }
         // Un filtro, una búsqueda o una línea que se deja de guardar y sale de la lista la suelta: el detalle no
         // enseña lo que la lista ya no tiene.
