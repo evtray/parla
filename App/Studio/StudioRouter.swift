@@ -2,12 +2,13 @@ import Foundation
 import Observation
 
 enum StudioSection: Hashable, CaseIterable {
-    case history, notebooks, settings
+    case history, notebooks, libreta, settings
 
     var title: String {
         switch self {
         case .history: "Historial"
         case .notebooks: "Cuadernos"
+        case .libreta: "Libreta"
         case .settings: "Ajustes"
         }
     }
@@ -16,6 +17,7 @@ enum StudioSection: Hashable, CaseIterable {
         switch self {
         case .history: "clock"
         case .notebooks: "books.vertical"
+        case .libreta: "square.and.pencil"
         case .settings: "gearshape"
         }
     }
@@ -26,6 +28,8 @@ enum StudioSection: Hashable, CaseIterable {
 enum StudioDestination: Hashable {
     case history(HistoryFilter)
     case notebook(NotebookListEntry)
+    /// Las notas de la libreta.
+    case libreta
     case settings
 }
 
@@ -49,6 +53,7 @@ final class StudioRouter {
         case .notebooks:
             if case .notebook = destination { break }
             select(.notebook(.none))
+        case .libreta: select(.libreta)
         case .settings: select(.settings)
         }
     }

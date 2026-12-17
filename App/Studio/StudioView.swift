@@ -42,6 +42,8 @@ struct StudioView: View {
             // Otro cuaderno es otra vista: no arrastra el estado del anterior.
             NotebookSection(entry: entry, store: state.live.notebooks, router: router)
                 .id(entry)
+        case .libreta:
+            LibretaSection()
         case .settings:
             SettingsSection(state: state)
         }

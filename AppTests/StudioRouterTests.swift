@@ -76,3 +76,11 @@ import Foundation
     #expect(r.destination == .history(.all))
     #expect(r.selectedCard == id && r.selectedLine == nil)
 }
+
+@Test @MainActor func abrirLaLibretaLaElige() {
+    let r = StudioRouter(); r.open(.libreta); #expect(r.destination == .libreta)
+}
+
+@Test @MainActor func abrirAjustesDesdeLaLibretaSaleDeElla() {
+    let r = StudioRouter(); r.open(.libreta); r.open(.settings); #expect(r.destination == .settings)
+}

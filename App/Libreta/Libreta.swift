@@ -69,7 +69,7 @@ final class Libreta {
         if let window { return window }
         let made = PadWindow(model: pad,
                              openSettings: { [unowned self] in openStudio(.settings) },
-                             openHistory: { [unowned self] in openStudio(.history) },
+                             openHistory: { [unowned self] in openStudio(.libreta) },
                              onVisibilityChange: { [unowned self] in isOpen = $0 })
         window = made
         return made

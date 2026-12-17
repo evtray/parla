@@ -23,6 +23,11 @@ struct StudioSidebar: View {
                 VStack(alignment: .leading, spacing: 0) {
                     historySection
                     notebooksSection
+                    SidebarRow(title: StudioSection.libreta.title, symbol: StudioSection.libreta.symbol,
+                               isSelected: router.destination == .libreta) {
+                        router.select(.libreta)
+                    }
+                    .padding(.top, 10)
                 }
                 .padding(.vertical, 12)
             }

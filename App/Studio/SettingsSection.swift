@@ -195,6 +195,7 @@ struct SettingsSection: View {
                 group("Subtítulos") {
                     Toggle("Leer la traducción en voz alta", isOn: $state.readsSubtitlesAloud)
                 }
+                LibretaSettings(libreta: state.libreta)
                 group("Atajo") {
                     KeyboardShortcuts.Recorder("Encender y apagar la escucha:",
                                               name: .toggleListening)
@@ -202,6 +203,7 @@ struct SettingsSection: View {
                     KeyboardShortcuts.Recorder("Mostrar u ocultar subtítulos:", name: .toggleSubtitles)
                     KeyboardShortcuts.Recorder("Lectura en vivo:", name: .toggleLiveReading)
                     KeyboardShortcuts.Recorder("Leer ahora:", name: .readLiveNow)
+                    KeyboardShortcuts.Recorder("Abrir la libreta:", name: .toggleLibreta)
                 }
                 group("Bienvenida") {
                     Button("Ver la bienvenida otra vez") { state.windows.showWelcome() }
