@@ -81,9 +81,12 @@ private struct Fixture {
     #expect(try f.container.mainContext.fetch(FetchDescriptor<NoteRecord>()).count == 1)
 }
 
-@MainActor @Test func elModeloEsElDeParla() async throws {
+@MainActor @Test func elModeloEsElDeLaLibreta() async throws {
     let f = try Fixture(apiKey: "k")
-    Preferences(defaults: f.defaults).model = .sonnet55
+    // Lo que hace el selector de Ajustes › Libreta; el modelo de traducir es otro.
+    Preferences(defaults: f.defaults).model = .haiku55
+    f.libreta.reviewModel = .sonnet55
+    #expect(Preferences(defaults: f.defaults).libretaModel == .sonnet55)
     f.type("tu tambien vienes")
     await f.libreta.pad.review()
     let body = try #require(f.client.requests.first?.httpBody)

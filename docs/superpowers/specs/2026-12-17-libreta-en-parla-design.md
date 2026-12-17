@@ -95,8 +95,10 @@ Abrirla, elegido por Edwin entre dos:
 
 - **Clave:** la de Parla (Llavero, servicio de Parla). Sin clave, «Revisar» lo
   dice y lleva a Ajustes, como los demás modos.
-- **Modelo:** el modelo principal de Parla (`Preferences.model`, por defecto
-  Opus 5.5). La petición sigue como en Tilde: sin *streaming*, salida JSON con
+- **Modelo:** uno propio de la libreta (`Preferences.libretaModel`, por defecto
+  Opus 5.5), elegido en Ajustes › Libreta. *Cambiado el 2026-12-17 con Edwin:* al
+  principio era el modelo principal de Parla, pero Edwin traduce con Haiku 5.5 y
+  Haiku devolvió «sin errores» en una frase con «amgos» y «mi amigos». La petición sigue como en Tilde: sin *streaming*, salida JSON con
   esquema, `effort` bajo, *system prompt* con caché.
 - **Sin tope de gasto mensual** (Tilde tenía 10 USD): Parla no tiene tope en
   ningún modo y una revisión solo sale al pulsar «Revisar». Se quita también el

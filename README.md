@@ -198,14 +198,16 @@ es error» (y, si es una palabra, al diccionario o a lo informal aceptado).
   escribir al lado. Se cierra con Esc, con la ✕, con el atajo o con la casilla.
 - Mientras escribes, sin red, se subrayan con puntos palabras desconocidas,
   letras coladas y palabras repetidas.
-- Usa la clave y el modelo de Parla. En Ajustes › Libreta están el diccionario,
-  lo informal aceptado y «Borrar las notas de la libreta».
+- Usa la clave de Parla y **su propio modelo** (Ajustes › Libreta › Revisar con;
+  Opus 5.5 por defecto): Haiku traduce bien pero se salta faltas claras. Ahí
+  mismo están el diccionario, lo informal aceptado y «Borrar las notas de la
+  libreta».
 
 ## Compilar
 
 ```bash
 make test      # 276 tests de Core, sin abrir Xcode
-make test-app  # 309 tests del target de la app, alojados en Parla.app
+make test-app  # 310 tests del target de la app, alojados en Parla.app
 make eval-capture  # manda Core/Fixtures/capturas a la API y cuenta aciertos del caso
 make run       # compila y lanza
 make install   # deja la app en /Applications

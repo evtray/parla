@@ -29,6 +29,7 @@ struct Preferences: @unchecked Sendable {
         static let voiceIDs = "voiceIDs"
         static let listeningSpeed = "listeningSpeed"
         static let libretaInformal = "libretaInformal"
+        static let libretaModel = "libretaModel"
     }
 
     var translationMode: TranslationMode {
@@ -154,5 +155,15 @@ struct Preferences: @unchecked Sendable {
     var libretaInformal: [String] {
         get { defaults.stringArray(forKey: Key.libretaInformal) ?? InformalSeed.words }
         nonmutating set { defaults.set(newValue, forKey: Key.libretaInformal) }
+    }
+
+    /// El modelo de la libreta, aparte del de traducir: Haiku no encuentra
+    /// ni las faltas más claras. Por defecto, Opus 5.5.
+    var libretaModel: ClaudeModel {
+        get {
+            defaults.string(forKey: Key.libretaModel)
+                .flatMap(ClaudeModel.init(rawValue:)) ?? .opus55
+        }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Key.libretaModel) }
     }
 }

@@ -11,6 +11,19 @@ struct LibretaSettings: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionLabel("Libreta")
 
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text("Revisar con").foregroundStyle(Color.theme(.texto2)).frame(width: 120, alignment: .leading)
+                Picker("Modelo de la libreta", selection: $libreta.reviewModel) {
+                    ForEach(ClaudeModel.allCases) { model in
+                        Text(model.label).tag(model)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Spacer(minLength: 0)
+            }
+            hint(libreta.reviewModel.detail + " Haiku se salta faltas claras: para la libreta, mejor Opus.")
+
             Text("Diccionario").foregroundStyle(Color.theme(.texto2))
             if libreta.dictionary.isEmpty {
                 hint("Vacío. Con «Añadir al diccionario» en una marca, esa palabra deja de marcarse.")

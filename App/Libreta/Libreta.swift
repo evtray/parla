@@ -21,6 +21,12 @@ final class Libreta {
     /// Caché del diccionario personal.
     private(set) var dictionary: Set<String> = []
 
+    /// El modelo que revisa, aparte del de traducir. Se guarda al cambiarlo y
+    /// vale para la siguiente revisión.
+    var reviewModel: ClaudeModel {
+        didSet { preferences.libretaModel = reviewModel }
+    }
+
     /// La ventana está a la vista: la casilla del menú emergente se enciende.
     private(set) var isOpen = false
 
@@ -42,6 +48,7 @@ final class Libreta {
         self.client = client
         self.openStudio = openStudio
         acceptedInformal = preferences.libretaInformal
+        reviewModel = preferences.libretaModel
         dictionary = store.dictionary()
         pad = PadModel(libreta: self)
         purgeIfDue()
@@ -84,9 +91,8 @@ final class Libreta {
 
     // MARK: - Datos
 
-    /// El modelo de Parla, leído en cada revisión: cambiarlo en Ajustes vale
-    /// para la siguiente.
-    var model: String { preferences.model.rawValue }
+    /// El id del modelo para la petición.
+    var model: String { reviewModel.rawValue }
 
     /// Lo que no se marca: el diccionario y lo informal.
     var accepted: Set<String> { dictionary.union(acceptedInformal) }
