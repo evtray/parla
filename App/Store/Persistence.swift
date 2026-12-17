@@ -30,6 +30,7 @@ enum Persistence {
     static func makeContainer(_ configuration: ModelConfiguration = ModelConfiguration())
         throws -> ModelContainer {
         try ModelContainer(for: StoredCard.self, Notebook.self, NotebookLine.self, StoredExpression.self,
+                           NoteRecord.self, ErrorRecord.self, DictionaryWord.self,
                            configurations: configuration)
     }
 }
