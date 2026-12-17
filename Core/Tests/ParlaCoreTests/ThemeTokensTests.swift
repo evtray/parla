@@ -87,3 +87,19 @@ func elTextoLlegaAAEnUnaFilaResaltada(_ token: ThemeToken) {
         }
     }
 }
+
+@Test(arguments: [ThemeToken.marcaDesliz, .marcaOrtografia, .marcaPuntuacion, .marcaRedaccion])
+func lasMarcasSeLeenEnLasSuperficies(_ token: ThemeToken) {
+    for mode in [ColorMode.dark, .light] {
+        for fondo in [ThemeToken.fondo, .tarjeta] {
+            #expect(ThemeContrast.ratio(token.hex(mode), fondo.hex(mode)) >= 4.5, "\(token) \(mode) \(fondo)")
+        }
+    }
+}
+
+@Test func lasCuatroMarcasSonDistintas() {
+    let marcas: [ThemeToken] = [.marcaDesliz, .marcaOrtografia, .marcaPuntuacion, .marcaRedaccion]
+    for mode in [ColorMode.dark, .light] {
+        #expect(Set(marcas.map { $0.hex(mode) }).count == 4)
+    }
+}

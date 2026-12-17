@@ -6,7 +6,8 @@ public enum ColorMode: Sendable { case dark, light }
 /// Las fichas de color del tema de la suite. El `rawValue` es el `nombre` de `tema/tema.json`;
 /// los valores son los de ese archivo (una prueba los compara). La app los vuelve colores dinámicos.
 public enum ThemeToken: String, CaseIterable, Sendable {
-    case fondo, fondoLateral, tarjeta, campo, campoTelefono, seleccion, hover, texto, texto2, texto3, linea, lineaFuerte, peligro, bordePeligro, bien, bordeBien, barra, barraEnCurso
+    case fondo, fondoLateral, tarjeta, campo, campoTelefono, seleccion, hover, texto, texto2, texto3, linea, lineaFuerte, peligro, bordePeligro, bien, bordeBien, barra, barraEnCurso,
+         marcaDesliz, marcaOrtografia, marcaPuntuacion, marcaRedaccion
 
     public func hex(_ mode: ColorMode) -> UInt32 {
         switch self {
@@ -28,6 +29,10 @@ public enum ThemeToken: String, CaseIterable, Sendable {
         case .bordeBien: mode == .dark ? 0x1F4A33 : 0xB9E0CB
         case .barra: mode == .dark ? 0xE6E6E6 : 0x1A1A1A
         case .barraEnCurso: mode == .dark ? 0x3A3A3A : 0xCFCFCF
+        case .marcaDesliz: mode == .dark ? 0xFFA94D : 0xB54708
+        case .marcaOrtografia: mode == .dark ? 0xFF6B6B : 0xD92D20
+        case .marcaPuntuacion: mode == .dark ? 0x6CB4FF : 0x1D64D8
+        case .marcaRedaccion: mode == .dark ? 0xC49BFF : 0x7A3FC9
         }
     }
 }
