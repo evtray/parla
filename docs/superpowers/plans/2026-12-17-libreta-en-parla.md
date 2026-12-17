@@ -34,7 +34,7 @@
 
 ---
 
-### Tarea 1: Los cuatro colores de las marcas
+### Task 1: Los cuatro colores de las marcas
 
 **Files:**
 - Modify: `~/Work/Free/tema/tema.json` (array `fichas`, al final)
@@ -91,7 +91,7 @@ git add Core && git commit -m "feat: los colores de las marcas de la libreta"
 
 ---
 
-### Tarea 2: La lógica de la libreta en ParlaCore
+### Task 2: La lógica de la libreta en ParlaCore
 
 **Files:**
 - Create (copiar de Tilde `Core/Sources/TildeCore/`): `Core/Sources/ParlaCore/Libreta/` con `Redactor.swift`, `Review.swift`, `ReviewRequest.swift`, `Reviewer.swift`, `NoteSession.swift`, `LiveChecker.swift`, `Suggestion.swift`, `WordRange.swift`, `PadPlacement.swift`, y `Lexicon.swift` **solo con el protocolo** `Lexicon` (sin `SystemLexicon` ni `import AppKit`).
@@ -130,7 +130,7 @@ func losDemasModelosLlevanFallback(_ model: String) throws {
 
 ---
 
-### Tarea 3: Datos de la libreta
+### Task 3: Datos de la libreta
 
 **Files:**
 - Create: `App/Libreta/LibretaModels.swift` — `NoteRecord`, `ErrorRecord`, `DictionaryWord` (copiar de Tilde `App/Store/Models.swift`, **sin** `SpendRecord`).
@@ -161,7 +161,7 @@ func losDemasModelosLlevanFallback(_ model: String) throws {
 
 ---
 
-### Tarea 4: El dueño de la libreta, la nota y el texto
+### Task 4: El dueño de la libreta, la nota y el texto
 
 **Files:**
 - Create: `App/Libreta/Libreta.swift` (dueño, nuevo).
@@ -203,7 +203,7 @@ func losDemasModelosLlevanFallback(_ model: String) throws {
 
 ---
 
-### Tarea 5: La ventana, la casilla y el atajo
+### Task 5: La ventana, la casilla y el atajo
 
 **Files:**
 - Create: `App/Libreta/PadView.swift` (copiar de Tilde `App/Pad/PadView.swift`, con el estilo de Parla).
@@ -236,7 +236,7 @@ func losDemasModelosLlevanFallback(_ model: String) throws {
 
 ---
 
-### Tarea 6: Estudio — la sección Libreta y sus ajustes
+### Task 6: Estudio — la sección Libreta y sus ajustes
 
 **Files:**
 - Modify: `App/Studio/StudioRouter.swift`, `App/Studio/StudioSidebar.swift`, `App/Studio/StudioView.swift`, `App/Studio/SettingsSection.swift`.
@@ -260,7 +260,7 @@ func losDemasModelosLlevanFallback(_ model: String) throws {
 
 ---
 
-### Tarea 7: Bienvenida, README, instalar y probar a mano
+### Task 7: Bienvenida, README, instalar y probar a mano
 
 **Files:**
 - Modify: `App/Welcome/WelcomeView.swift` (una línea de atajo «Libreta» tras los modos, con `LibretaTileModel`).
