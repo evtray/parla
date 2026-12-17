@@ -43,9 +43,16 @@ final class PadModel {
         self.libreta = libreta
     }
 
-    /// Los errores en el orden del texto; los que no se encontraron, al final.
+    /// Los errores de la última revisión en el orden del texto; los que no se
+    /// encontraron, al final. Los de antes siguen guardados (Estudio › Libreta).
     var orderedErrors: [NoteError] {
-        session.errors.sorted { ($0.range?.location ?? .max) < ($1.range?.location ?? .max) }
+        session.latestErrors.sorted { ($0.range?.location ?? .max) < ($1.range?.location ?? .max) }
+    }
+
+    /// A quién va y qué quiere decir. Es de la nota: «Nueva» lo vacía.
+    var context: String {
+        get { session.context }
+        set { session.context = newValue }
     }
 
     var isEmpty: Bool { session.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -112,10 +119,12 @@ final class PadModel {
         let noteID = session.id
         let reviewer = Reviewer(client: libreta.client, model: libreta.model, apiKey: key)
         let redacted = Redactor.redact(session.text)
+        // Se tapa aparte: sus marcadores no se restauran, solo los del texto.
+        let context = Redactor.redact(session.context).text
         let ticket = session.markSent()
         status = .reviewing
         do {
-            let errors = try await reviewer.review(redacted.text)
+            let errors = try await reviewer.review(redacted.text, context: context)
             // Si mientras tanto empezó otra nota, esta respuesta ya no es de nadie.
             guard session.id == noteID else { return }
             session.apply(errors, redacted: redacted, sentAt: ticket, accepted: libreta.accepted)

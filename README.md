@@ -31,7 +31,7 @@ tiempo verbal, orden de palabras.
 | Traducción y explicación | API de Anthropic, con el modelo que elijas (Opus 5.5 por defecto) |
 | Lectura de capturas | API de Anthropic: la imagen de la región que seleccionas |
 | Subtítulos del sistema | **En tu Mac.** `SpeechAnalyzer` en inglés, la traducción de Apple y una voz de Apple, sin conexión |
-| Revisión de la libreta | API de Anthropic, solo al pulsar «Revisar», con los datos sensibles tapados |
+| Revisión de la libreta | API de Anthropic, solo al pulsar «Revisar», el texto y su contexto, con los datos sensibles tapados |
 | Historial | SQLite local vía SwiftData |
 
 **Tu audio nunca sale del equipo.** Solo viaja el texto transcrito.
@@ -183,6 +183,9 @@ micrófono, y al revés.
 
 ### La libreta
 
+- Una línea opcional de **contexto** sobre el texto (a quién va, qué quieres decir) viaja con él. Con un contexto formal, Claude marca lo demasiado informal (tema «registro»). Se guarda con la nota y se borra a los 30 días, como el texto.
+- La lista de errores enseña solo los de la última revisión; los de antes quedan en Estudio › Libreta.
+
 Para escribir mejor en español. Pulsa **⌃⌥⌘T** (o Libreta en el menú emergente):
 la libreta sale bajo el icono de Parla, con el cursor listo. Escribe y pulsa
 **Revisar** (⌘↩). Claude marca cada error con un color por tipo (desliz,
@@ -206,8 +209,8 @@ es error» (y, si es una palabra, al diccionario o a lo informal aceptado).
 ## Compilar
 
 ```bash
-make test      # 276 tests de Core, sin abrir Xcode
-make test-app  # 310 tests del target de la app, alojados en Parla.app
+make test      # 282 tests de Core, sin abrir Xcode
+make test-app  # 312 tests del target de la app, alojados en Parla.app
 make eval-capture  # manda Core/Fixtures/capturas a la API y cuenta aciertos del caso
 make run       # compila y lanza
 make install   # deja la app en /Applications

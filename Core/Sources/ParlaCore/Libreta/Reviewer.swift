@@ -39,8 +39,9 @@ public struct Reviewer: Sendable {
         let stop_reason: String?
     }
 
-    public func review(_ text: String) async throws -> [ReviewedError] {
-        let request = try builder.makeRequest(text: text, apiKey: apiKey)
+    /// `text` y `context` ya van tapados.
+    public func review(_ text: String, context: String = "") async throws -> [ReviewedError] {
+        let request = try builder.makeRequest(text: text, context: context, apiKey: apiKey)
         let data: Data
         let status: Int
         do {

@@ -11,9 +11,13 @@ struct PadView: View {
     var body: some View {
         VStack(spacing: 0) {
             HSplitView {
-                PadTextView(model: model)
-                    .frame(minWidth: 320, minHeight: 220)
-                    .background(Color.theme(.campo))
+                VStack(spacing: 0) {
+                    ContextField(model: model)
+                    Rectangle().fill(Color.theme(.linea)).frame(height: 1)
+                    PadTextView(model: model)
+                }
+                .frame(minWidth: 320, minHeight: 220)
+                .background(Color.theme(.campo))
                 ErrorList(model: model)
                     .frame(minWidth: 240, idealWidth: 280, maxWidth: 380)
                     .background(Color.theme(.fondo))
@@ -83,6 +87,25 @@ struct PadView: View {
     }
 }
 
+/// Una línea opcional sobre el texto: a quién va y qué quiere decir. Viaja
+/// con el texto al revisar; con un contexto formal, Claude marca lo informal.
+private struct ContextField: View {
+    @Bindable var model: PadModel
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "person.wave.2")
+                .foregroundStyle(Color.theme(.texto3))
+                .help("Claude lo usa para entender el mensaje. Si pides un tono formal, marca lo demasiado informal.")
+            TextField("Contexto (opcional): a quién va y qué quieres decir", text: $model.context)
+                .textFieldStyle(.plain)
+                .foregroundStyle(Color.theme(.texto))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+}
+
 /// Un error por fila, en el orden del texto.
 private struct ErrorList: View {
     @Bindable var model: PadModel
@@ -103,7 +126,7 @@ private struct ErrorList: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        } else if model.session.errors.isEmpty {
+        } else if model.orderedErrors.isEmpty {
             EmptyLine("Claude no encontró nada que corregir.")
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {

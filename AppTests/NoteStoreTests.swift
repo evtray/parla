@@ -121,3 +121,16 @@ private func review(_ session: inout NoteSession, _ errors: [ReviewedError]) {
 
     #expect(try container.mainContext.fetch(FetchDescriptor<NoteRecord>()).count == 1)
 }
+
+/// El contexto se guarda con la nota y se borra a los 30 días, como el texto.
+@MainActor @Test func elContextoSeGuardaYSeBorraConElTexto() throws {
+    let (store, container) = try makeStore()
+    var session = NoteSession(text: "dale mano")
+    session.context = "a un cliente"
+    review(&session, [])
+    store.save(session, copied: false)
+    let note = try #require(try container.mainContext.fetch(FetchDescriptor<NoteRecord>()).first)
+    #expect(note.context == "a un cliente")
+    store.purgeOldText(now: .now.addingTimeInterval(31 * 86_400))
+    #expect(note.context == "")
+}

@@ -52,3 +52,23 @@ func losDemasModelosLlevanFallback(_ model: String) throws {
     #expect(json["fallbacks"] as? String == "default")
     #expect(request.value(forHTTPHeaderField: "anthropic-beta") == "server-side-fallback-2026-07-01")
 }
+
+/// El contexto va aparte del texto: Claude lo usa para entender, pero solo
+/// corrige lo que está dentro de <texto>.
+@Test func elContextoVaAparteDelTexto() throws {
+    let request = try ReviewRequestBuilder(model: "claude-opus-5-5")
+        .makeRequest(text: "dale mano", context: "  a un cliente, formal \n", apiKey: "k")
+    let message = try #require((try body(request)["messages"] as? [[String: Any]])?.first)
+    #expect(message["content"] as? String == "<contexto>\na un cliente, formal\n</contexto>\n<texto>\ndale mano\n</texto>")
+}
+
+@Test func sinContextoVaSoloElTexto() throws {
+    let request = try ReviewRequestBuilder(model: "claude-opus-5-5").makeRequest(text: "dale mano", context: " \n", apiKey: "k")
+    let message = try #require((try body(request)["messages"] as? [[String: Any]])?.first)
+    #expect(message["content"] as? String == "dale mano")
+}
+
+@Test func elPromptSabeDelContextoYDelRegistro() {
+    #expect(ReviewSystemPrompt.text.contains("<contexto>"))
+    #expect(ReviewSystemPrompt.text.contains("tema registro"))
+}

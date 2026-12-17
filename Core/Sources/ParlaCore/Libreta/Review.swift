@@ -25,6 +25,7 @@ public enum Topic: String, Codable, CaseIterable, Sendable {
     case punto_seguido, oraciones_cosidas, y_e_o_u
     case concordancia, dequeismo, preposiciones
     case palabra_faltante, palabra_sobrante, desliz_teclado, otro
+    case registro
 
     public var title: String {
         switch self {
@@ -56,6 +57,7 @@ public enum Topic: String, Codable, CaseIterable, Sendable {
         case .palabra_sobrante: "Palabra que sobra"
         case .desliz_teclado: "Desliz de teclado"
         case .otro: "Otro"
+        case .registro: "Registro: informal donde no toca"
         }
     }
 }

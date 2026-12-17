@@ -54,6 +54,9 @@ private struct NoteRow: View {
             }
             .font(.figure(.caption))
             .foregroundStyle(Color.theme(.texto3))
+            if !note.context.isEmpty {
+                Text("Contexto: \(note.context)").font(.callout).foregroundStyle(Color.theme(.texto2))
+            }
             if let text = note.text {
                 Text(text).foregroundStyle(Color.theme(.texto)).textSelection(.enabled)
             } else {

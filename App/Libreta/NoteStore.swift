@@ -32,9 +32,12 @@ final class NoteStore {
             note.reviews = session.reviews
             note.updatedAt = now
             note.copied = note.copied || copied
+            note.context = session.context
         } else {
-            context.insert(NoteRecord(id: id, createdAt: now, updatedAt: now, text: session.text, words: words,
-                                      reviews: session.reviews, copied: copied))
+            let note = NoteRecord(id: id, createdAt: now, updatedAt: now, text: session.text, words: words,
+                                  reviews: session.reviews, copied: copied)
+            note.context = session.context
+            context.insert(note)
         }
 
         let existing = (try? context.fetch(FetchDescriptor<ErrorRecord>(predicate: #Predicate { $0.noteID == id }))) ?? []
@@ -62,7 +65,10 @@ final class NoteStore {
     func purgeOldText(now: Date) {
         let limit = now.addingTimeInterval(-Double(Self.textRetentionDays) * 86_400)
         let old = FetchDescriptor<NoteRecord>(predicate: #Predicate { $0.updatedAt < limit && $0.text != nil })
-        for note in (try? context.fetch(old)) ?? [] { note.text = nil }
+        for note in (try? context.fetch(old)) ?? [] {
+            note.text = nil
+            note.context = ""
+        }
         try? context.save()
     }
 

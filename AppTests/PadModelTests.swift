@@ -93,3 +93,16 @@ private struct Fixture {
     let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
     #expect(json["model"] as? String == "claude-sonnet-5-5")
 }
+
+/// El contexto viaja con el texto, tapado como él, y «Nueva» lo vacía.
+@MainActor @Test func elContextoSeMandaTapadoYSeBorraConNueva() async throws {
+    let f = try Fixture(apiKey: "k")
+    f.type("tu tambien vienes")
+    f.libreta.pad.context = "a un cliente, escribele a ana@x.com"
+    await f.libreta.pad.review()
+    let sent = String(data: try #require(f.client.requests.first?.httpBody), encoding: .utf8) ?? ""
+    #expect(sent.contains("a un cliente"))
+    #expect(!sent.contains("ana@x.com"))
+    f.libreta.pad.newNote()
+    #expect(f.libreta.pad.context == "")
+}

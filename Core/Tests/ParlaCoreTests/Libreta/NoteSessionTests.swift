@@ -298,3 +298,38 @@ private func item(_ f: String, _ n: Int, _ c: String) -> ReviewedError {
     #expect(fallback.count == 1)
     #expect(fallback[0].range == NSRange(location: 0, length: 4))
 }
+
+/// La lista de la libreta enseña solo lo de la última revisión; lo de antes
+/// sigue en la nota (y en Estudio), pero ni se lista ni se marca.
+@Test func laListaEsDeLaUltimaRevision() {
+    var s = NoteSession(text: "tu tambien vienes")
+    review(&s, [e("tambien", "también")])
+    let first = s.errors[0].id
+    s.reveal(first)
+    review(&s, [e("tu", "tú")])
+    #expect(s.latestErrors.map(\.fragmento) == ["tu"])
+    #expect(s.errors.contains { $0.id == first })
+    #expect(s.markable.allSatisfy { $0.fragmento == "tu" })
+}
+
+@Test func vistoQueSigueAhiVuelveALaLista() {
+    var s = NoteSession(text: "tu tambien vienes")
+    review(&s, [e("tambien", "también")])
+    s.reveal(s.errors[0].id)
+    review(&s, [e("tambien", "también")])
+    #expect(s.latestErrors.map(\.fragmento) == ["tambien"])
+}
+
+/// Con un contexto formal, Claude marca lo demasiado informal con el tema
+/// `registro`: la lista de informal aceptado no lo tapa.
+@Test func loInformalEnRegistroFormalSiCuenta() {
+    let registro = ReviewedError(fragmento: "vos", ocurrencia: 1, correccion: "usted",
+                                 pista: "muy informal para un cliente", categoria: .redaccion,
+                                 tema: .registro, porque: "r")
+    var formal = NoteSession(text: "vos mandame eso")
+    review(&formal, [registro], accepted: ["vos"])
+    #expect(formal.errors.count == 1)
+    var other = NoteSession(text: "vos mandame eso")
+    review(&other, [e("vos", "usted")], accepted: ["vos"])
+    #expect(other.errors.isEmpty)
+}

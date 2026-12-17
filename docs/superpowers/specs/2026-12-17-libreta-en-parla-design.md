@@ -174,3 +174,14 @@ Abrirla, elegido por Edwin entre dos:
 - El diseño visual exacto de la casilla, la ventana y la sección de Estudio,
   dentro del estilo de Parla.
 - El orden de las tareas del plan.
+
+## 8. Cambios tras las pruebas con Edwin (2026-12-17)
+
+- **Contexto:** una línea opcional sobre el texto («a un cliente, formal; quiero
+  decir que…»). Va tapada como el texto, en `<contexto>` aparte de `<texto>`, y
+  se guarda con la nota (se borra a los 30 días). Con un contexto formal Claude
+  marca lo demasiado informal con el tema nuevo `registro`, que la lista de
+  informal aceptado no tapa. Elegido por Edwin entre: una línea (elegida), dos
+  campos (a quién / qué quiero decir) o fichas de tono más una línea.
+- **La lista enseña solo la última revisión:** lo de antes sigue en la nota y en
+  Estudio, pero no se lista ni se marca, para no confundir.

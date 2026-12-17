@@ -38,6 +38,12 @@ public struct NoteSession: Sendable {
     public private(set) var text: String
     public private(set) var errors: [NoteError] = []
     public private(set) var reviews = 0
+    /// A quién va y qué quiere decir: viaja con el texto al revisar.
+    public var context = ""
+    /// Los errores de la última revisión. Los de antes siguen en `errors` (y se
+    /// guardan), pero la libreta ya no los lista ni los marca.
+    private var latestIDs: Set<UUID> = []
+    public var latestErrors: [NoteError] { errors.filter { latestIDs.contains($0.id) } }
     /// Ediciones hechas mientras una revisión está en camino, para llevar sus
     /// rangos del texto enviado al actual.
     private var journal: [(range: NSRange, newLength: Int)] = []
@@ -74,7 +80,9 @@ public struct NoteSession: Sendable {
         for item in review {
             let fragmento = redacted.restore(item.fragmento)
             let correccion = redacted.restore(item.correccion)
-            guard !Self.isAccepted(fragmento: fragmento, correccion: correccion, accepted: accepted) else { continue }
+            // Lo informal aceptado no tapa `registro`: Claude solo lo marca con un contexto formal.
+            guard item.tema == .registro
+                || !Self.isAccepted(fragmento: fragmento, correccion: correccion, accepted: accepted) else { continue }
             var overlaps = false
             var range = Self.locate(item.fragmento, occurrence: item.ocurrencia, in: redacted.text)
                 .flatMap(redacted.originalRange(for:))
@@ -113,6 +121,7 @@ public struct NoteSession: Sendable {
                                    overlaps: overlaps))
         }
         errors = kept + fresh
+        latestIDs = Set(fresh.map(\.id))
         reviews += 1
         journal = []
         recording = false
@@ -236,7 +245,7 @@ public struct NoteSession: Sendable {
     /// Lo que se subraya y lo que «Corrígelo ya» arregla: lo pendiente con
     /// marca y lo visto que volvió a estar mal.
     public var markable: [NoteError] {
-        errors.filter { ($0.state == .pending && ($0.range?.length ?? 0) > 0) || isStillWrong($0) }
+        latestErrors.filter { ($0.state == .pending && ($0.range?.length ?? 0) > 0) || isStillWrong($0) }
     }
 
     /// «Corrígelo ya»: aplica lo pendiente de atrás hacia delante y devuelve las

@@ -16,6 +16,8 @@ final class NoteRecord {
     var words: Int = 0
     var reviews: Int = 0
     var copied: Bool = false
+    /// Lo que Edwin le contó a Claude (a quién va, qué quiere decir). Se borra con el texto.
+    var context: String = ""
 
     init(id: UUID, createdAt: Date, updatedAt: Date, text: String?, words: Int, reviews: Int, copied: Bool) {
         self.id = id
