@@ -1,6 +1,11 @@
 name: Parla
 options:
   bundleIdPrefix: app.schoolaid
+  # Aquí y no en `settings`: XcodeGen solo lo lee en `options`. Fuera de aquí,
+  # cada target toma el macOS de la SDK y la app no abre en un Mac más viejo.
+  deploymentTarget:
+    macOS: "26.4"
+  createIntermediateGroups: true
 
 # Firma con un certificado fijo: con la firma ad hoc cada compilación cambia la
 # huella y macOS olvida los permisos (micrófono, Grabación de pantalla).
@@ -9,9 +14,6 @@ settings:
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "Apple Development"
     DEVELOPMENT_TEAM: N39D5U3KH7
-  deploymentTarget:
-    macOS: "26.4"
-  createIntermediateGroups: true
 
 packages:
   KeyboardShortcuts:
