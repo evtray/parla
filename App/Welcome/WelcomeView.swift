@@ -113,6 +113,7 @@ struct WelcomeView: View {
                 ForEach(ParlaMode.allCases, id: \.self) { mode in
                     ShortcutLine(mode: mode)
                 }
+                LibretaShortcutLine()
             }
             MenuBarHint()
         }
@@ -263,5 +264,18 @@ private struct MenuBarHint: View {
                 .foregroundStyle(Color.theme(.texto2))
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+private struct LibretaShortcutLine: View {
+    var body: some View {
+        let model = LibretaTileModel(
+            isOpen: false, shortcut: KeyboardShortcuts.getShortcut(for: .toggleLibreta)?.description)
+        HStack {
+            Label(model.title, systemImage: model.symbol).foregroundStyle(Color.theme(.texto))
+            Spacer()
+            Text(model.caption).foregroundStyle(Color.theme(.texto2)).monospaced()
+        }
+        .font(.callout)
     }
 }

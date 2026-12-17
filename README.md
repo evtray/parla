@@ -31,6 +31,7 @@ tiempo verbal, orden de palabras.
 | Traducción y explicación | API de Anthropic, con el modelo que elijas (Opus 5.5 por defecto) |
 | Lectura de capturas | API de Anthropic: la imagen de la región que seleccionas |
 | Subtítulos del sistema | **En tu Mac.** `SpeechAnalyzer` en inglés, la traducción de Apple y una voz de Apple, sin conexión |
+| Revisión de la libreta | API de Anthropic, solo al pulsar «Revisar», con los datos sensibles tapados |
 | Historial | SQLite local vía SwiftData |
 
 **Tu audio nunca sale del equipo.** Solo viaja el texto transcrito.
@@ -40,6 +41,11 @@ No se guarda en tu Mac; al historial va solo el texto que Claude leyó en ella.
 
 **Los subtítulos no salen:** el audio del sistema se transcribe, se traduce y se
 lee en voz alta en tu Mac. En ese modo no se manda nada a la API.
+
+**La libreta solo manda lo que escribes al pulsar «Revisar»** (o «Corrígelo ya»
+sin revisión previa), y antes tapa en tu Mac correos, enlaces, teléfonos, números
+largos y cadenas con forma de clave. El texto completo de cada nota se borra a
+los 30 días; quedan el error, su corrección y su tema.
 
 ## Requisitos
 
@@ -53,8 +59,9 @@ lee en voz alta en tu Mac. En ese modo no se manda nada a la API.
    bienvenida que te pide la clave de API (la comprueba antes de guardarla), los
    permisos de micrófono y de pantalla, y te enseña los atajos. Cualquier paso se
    puede saltar: lo que falte queda como aviso, con un botón para resolverlo.
-2. El icono de la barra abre un menú emergente con los tres modos (Voz, Captura y
-   Subtítulos), sus atajos, los avisos y la última frase.
+2. El icono de la barra abre un menú emergente con los modos (Voz, Captura,
+   Subtítulos y Lectura en vivo), la Libreta, sus atajos, los avisos y la última
+   frase.
 3. Pulsa Voz y habla en español.
 
 **Estudio** (desde el menú emergente) reúne el historial, los cuadernos y los
@@ -173,11 +180,31 @@ idiomas de traducción, Parla te lleva a Ajustes del Sistema › General › Idi
 región › Idiomas de traducción. Encender los subtítulos apaga la escucha del
 micrófono, y al revés.
 
+### La libreta
+
+Para escribir mejor en español. Pulsa **⌃⌥⌘T** (o Libreta en el menú emergente):
+la libreta sale bajo el icono de Parla, con el cursor listo. Escribe y pulsa
+**Revisar** (⌘↩). Claude marca cada error con un color por tipo (desliz,
+ortografía, puntuación, redacción) y una pista **sin la respuesta**: lo arreglas
+tú y entonces ves el porqué. Si no te sale, «Ver respuesta»; si no era error, «No
+es error» (y, si es una palabra, al diccionario o a lo informal aceptado).
+
+- **Corrígelo ya** aplica todo lo pendiente de una vez; un ⌘Z lo deshace.
+- **Copiar** (⌘⇧C) deja el texto listo para pegarlo donde lo necesites.
+- **Nueva** (⌘N) empieza otra nota; la anterior queda en Estudio › Libreta si la
+  revisaste o la copiaste.
+- No se esconde al cambiar de app: puedes leer el mensaje que contestas y
+  escribir al lado. Se cierra con Esc, con la ✕, con el atajo o con la casilla.
+- Mientras escribes, sin red, se subrayan con puntos palabras desconocidas,
+  letras coladas y palabras repetidas.
+- Usa la clave y el modelo de Parla. En Ajustes › Libreta están el diccionario,
+  lo informal aceptado y «Borrar las notas de la libreta».
+
 ## Compilar
 
 ```bash
-make test      # 119 tests de Core, sin abrir Xcode
-make test-app  # 121 tests del target de la app, alojados en Parla.app
+make test      # 276 tests de Core, sin abrir Xcode
+make test-app  # 304 tests del target de la app, alojados en Parla.app
 make eval-capture  # manda Core/Fixtures/capturas a la API y cuenta aciertos del caso
 make run       # compila y lanza
 make install   # deja la app en /Applications
