@@ -45,7 +45,8 @@ lee en voz alta en tu Mac. En ese modo no se manda nada a la API.
 **La libreta solo manda lo que escribes al pulsar «Revisar»** (o «Corrígelo ya»
 sin revisión previa), y antes tapa en tu Mac correos, enlaces, teléfonos, números
 largos y cadenas con forma de clave. El texto completo de cada nota se borra a
-los 30 días; quedan el error, su corrección y su tema.
+los 30 días; se quedan, sin límite, la frase donde estaba cada error, el error,
+su corrección y su tema.
 
 ## Requisitos
 
@@ -204,7 +205,7 @@ es error» (y, si es una palabra, al diccionario o a lo informal aceptado).
 
 ```bash
 make test      # 276 tests de Core, sin abrir Xcode
-make test-app  # 304 tests del target de la app, alojados en Parla.app
+make test-app  # 309 tests del target de la app, alojados en Parla.app
 make eval-capture  # manda Core/Fixtures/capturas a la API y cuenta aciertos del caso
 make run       # compila y lanza
 make install   # deja la app en /Applications

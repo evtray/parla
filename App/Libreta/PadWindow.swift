@@ -21,7 +21,20 @@ final class PadWindow: NSObject, NSWindowDelegate {
         self.openSettings = openSettings
         self.openHistory = openHistory
         self.onVisibilityChange = onVisibilityChange
+        super.init()
+        // ⌘H esconde la app con la libreta dentro; al volver, vuelve si estaba.
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(appDidHide),
+                           name: NSApplication.didHideNotification, object: nil)
+        center.addObserver(self, selector: #selector(appDidUnhide),
+                           name: NSApplication.didUnhideNotification, object: nil)
     }
+
+    @objc private func appDidHide() { onVisibilityChange(false) }
+    @objc private func appDidUnhide() { onVisibilityChange(isVisible) }
+
+    /// Sin minimizar: minimizada no se ve, pero la casilla seguiría «Abierta».
+    static let styleMask: NSWindow.StyleMask = [.titled, .closable, .resizable]
 
     var isVisible: Bool { window?.isVisible == true }
 
@@ -67,8 +80,7 @@ final class PadWindow: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 420),
-                         styleMask: [.titled, .closable, .resizable, .miniaturizable],
-                         backing: .buffered, defer: false)
+                         styleMask: Self.styleMask, backing: .buffered, defer: false)
         w.title = "Libreta"
         w.isReleasedWhenClosed = false
         w.level = .floating

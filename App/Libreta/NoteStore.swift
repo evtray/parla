@@ -38,7 +38,8 @@ final class NoteStore {
         }
 
         let existing = (try? context.fetch(FetchDescriptor<ErrorRecord>(predicate: #Predicate { $0.noteID == id }))) ?? []
-        var byID = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
+        // Sin `.unique`, una sincronización podría traer el mismo id dos veces.
+        var byID = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for error in session.errors {
             let sentence = error.range.map { LiveChecker.sentence(containing: $0, in: session.text) }
                 .flatMap { $0.isEmpty ? nil : $0 } ?? error.fragmento

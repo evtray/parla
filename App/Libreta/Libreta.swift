@@ -65,11 +65,18 @@ final class Libreta {
         window?.hide()
     }
 
+    /// Ajustes o las notas, desde la libreta. La libreta flota: se esconde
+    /// para no tapar Estudio (p. ej. el campo de la clave). La nota sigue ahí.
+    func showStudio(_ section: StudioSection) {
+        close()
+        openStudio(section)
+    }
+
     private var padWindow: PadWindow {
         if let window { return window }
         let made = PadWindow(model: pad,
-                             openSettings: { [unowned self] in openStudio(.settings) },
-                             openHistory: { [unowned self] in openStudio(.libreta) },
+                             openSettings: { [unowned self] in showStudio(.settings) },
+                             openHistory: { [unowned self] in showStudio(.libreta) },
                              onVisibilityChange: { [unowned self] in isOpen = $0 })
         window = made
         return made

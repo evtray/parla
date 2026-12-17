@@ -10,20 +10,26 @@ enum EditCommands {
     static func install() {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            guard flags == .command || flags == [.command, .shift],
-                  let key = event.charactersIgnoringModifiers?.lowercased() else { return event }
-            let shift = flags.contains(.shift)
-            let action: Selector? = switch key {
-            case "z": shift ? Selector(("redo:")) : Selector(("undo:"))
-            case "x" where !shift: #selector(NSText.cut(_:))
-            case "c" where !shift: #selector(NSText.copy(_:))
-            case "v" where !shift: #selector(NSText.paste(_:))
-            case "a" where !shift: #selector(NSText.selectAll(_:))
-            default: nil
-            }
-            guard let action, NSApp.sendAction(action, to: nil, from: nil) else { return event }
+            guard let key = event.charactersIgnoringModifiers?.lowercased(),
+                  let action = action(key: key, flags: event.modifierFlags),
+                  NSApp.sendAction(action, to: nil, from: nil) else { return event }
             return nil
+        }
+    }
+
+    /// La acción de edición de una tecla con ⌘ (o ⌘⇧), o `nil` si no es una.
+    static func action(key: String, flags: NSEvent.ModifierFlags) -> Selector? {
+        // Con Bloq Mayús, .capsLock viene en los modificadores: no cambia el atajo.
+        let flags = flags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+        guard flags == .command || flags == [.command, .shift] else { return nil }
+        let shift = flags.contains(.shift)
+        return switch key {
+        case "z": shift ? Selector(("redo:")) : Selector(("undo:"))
+        case "x" where !shift: #selector(NSText.cut(_:))
+        case "c" where !shift: #selector(NSText.copy(_:))
+        case "v" where !shift: #selector(NSText.paste(_:))
+        case "a" where !shift: #selector(NSText.selectAll(_:))
+        default: nil
         }
     }
 }

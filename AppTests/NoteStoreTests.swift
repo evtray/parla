@@ -103,3 +103,21 @@ private func review(_ session: inout NoteSession, _ errors: [ReviewedError]) {
     #expect(try context.fetch(FetchDescriptor<StoredCard>()).count == 1)
     #expect(try context.fetch(FetchDescriptor<Notebook>()).count == 1)
 }
+
+/// Sin `.unique` (CloudKit no lo admite), una sincronización podría traer dos
+/// filas con el mismo id: guardar no puede romperse por eso.
+@MainActor @Test func unErrorRepetidoNoRompeElGuardado() throws {
+    let (store, container) = try makeStore()
+    var session = NoteSession(text: "tu tambien vienes")
+    review(&session, [error("tambien", "también")])
+    store.save(session, copied: false)
+    let id = try #require(session.errors.first?.id)
+    container.mainContext.insert(ErrorRecord(id: id, noteID: session.id, fragmento: "tambien", correccion: "también",
+                                             pista: "p", porque: "r", sentence: "s", categoria: "ortografia",
+                                             tema: "tilde_general", state: "pending", at: .now))
+    try container.mainContext.save()
+
+    store.save(session, copied: false)
+
+    #expect(try container.mainContext.fetch(FetchDescriptor<NoteRecord>()).count == 1)
+}
