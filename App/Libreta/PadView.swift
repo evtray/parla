@@ -107,11 +107,21 @@ private struct ErrorList: View {
             EmptyLine("Claude no encontró nada que corregir.")
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
+            // Filas del tema y no `List(selection:)`: la selección del sistema
+            // pinta un gris claro bajo texto blanco en modo oscuro.
             ScrollViewReader { proxy in
-                List(model.orderedErrors, selection: $model.selectedErrorID) { error in
-                    ErrorRow(error: error, model: model).tag(error.id).id(error.id)
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(model.orderedErrors) { error in
+                            ErrorRow(error: error, model: model)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .selectableRow(isSelected: error.id == model.selectedErrorID)
+                                .onTapGesture { model.selectedErrorID = error.id }
+                                .id(error.id)
+                        }
+                    }
                 }
-                .scrollContentBackground(.hidden)
                 .onChange(of: model.selectedErrorID) { _, id in
                     if let id { withAnimation { proxy.scrollTo(id) } }
                 }
@@ -141,10 +151,10 @@ private struct ErrorRow: View {
                 Text(error.pista).foregroundStyle(Color.theme(.texto))
                 if error.overlaps {
                     Text("En «\(error.fragmento)». Va sin marca porque se cruza con otra: arregla esa primero.")
-                        .font(.caption).foregroundStyle(Color.theme(.texto3))
+                        .font(.caption).rowSecondaryText()
                 } else if error.range == nil {
                     Text("No lo encontré en el texto: «\(error.fragmento)»")
-                        .font(.caption).foregroundStyle(Color.theme(.texto3))
+                        .font(.caption).rowSecondaryText()
                 }
                 if error.attempted {
                     Text("Todavía no coincide. Prueba otra vez.")
@@ -168,10 +178,9 @@ private struct ErrorRow: View {
                 Text("«\(error.fragmento)» → «\(error.correccion)»").foregroundStyle(Color.theme(.texto))
                 Text(error.porque).font(.callout).foregroundStyle(Color.theme(.texto2))
             case .notAnError:
-                Text("«\(error.fragmento)»").foregroundStyle(Color.theme(.texto3)).strikethrough()
+                Text("«\(error.fragmento)»").rowSecondaryText().strikethrough()
             }
         }
-        .padding(.vertical, 4)
     }
 
     @ViewBuilder private var stateBadge: some View {
