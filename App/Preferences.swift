@@ -28,6 +28,7 @@ struct Preferences: @unchecked Sendable {
         static let screenRecordingRequested = "screenRecordingRequested"
         static let voiceIDs = "voiceIDs"
         static let listeningSpeed = "listeningSpeed"
+        static let libretaInformal = "libretaInformal"
     }
 
     var translationMode: TranslationMode {
@@ -146,5 +147,12 @@ struct Preferences: @unchecked Sendable {
                 .flatMap(ListeningSpeed.init(rawValue:)) ?? .x100
         }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Key.listeningSpeed) }
+    }
+
+    /// Lo informal que la libreta no marca (voseo, «porfa»…). Sin guardar,
+    /// la lista de partida de Tilde.
+    var libretaInformal: [String] {
+        get { defaults.stringArray(forKey: Key.libretaInformal) ?? InformalSeed.words }
+        nonmutating set { defaults.set(newValue, forKey: Key.libretaInformal) }
     }
 }

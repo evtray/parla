@@ -184,3 +184,11 @@ private func withScratchDefaults(_ body: (UserDefaults) throws -> Void) rethrows
         #expect(Preferences(defaults: defaults).captureLayout == .blocks)
     }
 }
+
+@Test func libretaInformalEmpiezaConLaSemillaYSeGuarda() {
+    withScratchDefaults { defaults in
+        #expect(Preferences(defaults: defaults).libretaInformal == InformalSeed.words)
+        Preferences(defaults: defaults).libretaInformal = ["vos"]
+        #expect(Preferences(defaults: defaults).libretaInformal == ["vos"])
+    }
+}

@@ -131,6 +131,9 @@ final class AppState {
     /// contenido necesita a `self`.
     @ObservationIgnored private(set) var windows: WindowCoordinator!
 
+    /// La libreta: escribir en español y que Claude marque los errores.
+    @ObservationIgnored private(set) var libreta: Libreta!
+
     init() {
         windows = WindowCoordinator(
             studioContent: { [unowned self] router in
@@ -144,6 +147,9 @@ final class AppState {
             },
             listeningContent: { [unowned self] in AnyView(ListeningView(state: self)) },
             onListeningClose: { [unowned self] in self.listening.stop() })
+        libreta = Libreta(openStudio: { [unowned self] section in self.windows.showStudio(section) })
+        // Sin menú Edición a la vista, ⌘C/⌘V/⌘X/⌘A/⌘Z podrían no llegar a los campos.
+        EditCommands.install()
         listening.onAudibleChange = { [microphoneGate] in microphoneGate.set(closed: $0) }
         voicesObserver = NotificationCenter.default.addObserver(
             forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification, object: nil, queue: nil
