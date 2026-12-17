@@ -32,6 +32,17 @@ struct MenuBarPopover: View {
                     ModeTile(model: tile(.subtitles)) { toggle(.subtitles) }
                     ModeTile(model: tile(.live)) { live() }
                 }
+                GridRow {
+                    let libreta = LibretaTileModel(
+                        isOpen: state.libreta.isOpen,
+                        shortcut: KeyboardShortcuts.getShortcut(for: .toggleLibreta)?.description)
+                    TileButton(title: libreta.title, symbol: libreta.symbol, caption: libreta.caption,
+                               isActive: libreta.isOpen) {
+                        dismiss()
+                        state.libreta.toggle()
+                    }
+                    .gridCellColumns(2)
+                }
             }
 
             Button("Elegir otro recuadro…") { chooseLiveRegion() }

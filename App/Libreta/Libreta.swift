@@ -16,8 +16,13 @@ final class Libreta {
     @ObservationIgnored let openStudio: @MainActor (StudioSection) -> Void
     @ObservationIgnored private(set) var pad: PadModel!
 
+    @ObservationIgnored private var window: PadWindow?
+
     /// Caché del diccionario personal.
     private(set) var dictionary: Set<String> = []
+
+    /// La ventana está a la vista: la casilla del menú emergente se enciende.
+    private(set) var isOpen = false
 
     /// Lo informal que no se marca. Se guarda al cambiarlo.
     var acceptedInformal: [String] {
@@ -41,6 +46,36 @@ final class Libreta {
         pad = PadModel(libreta: self)
         purgeIfDue()
     }
+
+    // MARK: - La ventana
+
+    /// La abre bajo el icono de Parla (si no se ve, donde estuvo) o la trae delante.
+    func open() {
+        purgeIfDue()
+        padWindow.show(anchor: StatusAnchor.current())
+    }
+
+    /// La casilla y el atajo: abre o cierra.
+    func toggle() {
+        if !padWindow.isVisible { purgeIfDue() }
+        padWindow.toggle(anchor: StatusAnchor.current())
+    }
+
+    func close() {
+        window?.hide()
+    }
+
+    private var padWindow: PadWindow {
+        if let window { return window }
+        let made = PadWindow(model: pad,
+                             openSettings: { [unowned self] in openStudio(.settings) },
+                             openHistory: { [unowned self] in openStudio(.history) },
+                             onVisibilityChange: { [unowned self] in isOpen = $0 })
+        window = made
+        return made
+    }
+
+    // MARK: - Datos
 
     /// El modelo de Parla, leído en cada revisión: cambiarlo en Ajustes vale
     /// para la siguiente.

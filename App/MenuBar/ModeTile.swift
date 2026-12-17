@@ -43,21 +43,45 @@ struct ModeTile: View {
     let action: () -> Void
 
     var body: some View {
+        TileButton(title: model.title, symbol: model.symbol, caption: model.caption,
+                   isActive: model.isActive, action: action)
+    }
+}
+
+/// La casilla de la libreta: no es un `ParlaMode` (no tiene permisos ni sesión).
+struct LibretaTileModel: Equatable {
+    let isOpen: Bool
+    let shortcut: String?
+
+    var title: String { "Libreta" }
+    var symbol: String { "square.and.pencil" }
+    var caption: String { isOpen ? "Abierta" : (shortcut ?? "Sin atajo") }
+}
+
+/// Una casilla del menú emergente: símbolo, nombre y una línea debajo.
+struct TileButton: View {
+    let title: String
+    let symbol: String
+    let caption: String
+    let isActive: Bool
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(systemName: model.symbol).font(.title2)
-                Text(model.title).font(.callout.weight(.medium))
-                Text(model.caption)
+                Image(systemName: symbol).font(.title2)
+                Text(title).font(.callout.weight(.medium))
+                Text(caption)
                     .font(.caption2)
-                    .foregroundStyle(model.isActive ? Color.theme(.fondo) : Color.theme(.texto2))
+                    .foregroundStyle(isActive ? Color.theme(.fondo) : Color.theme(.texto2))
             }
             .frame(maxWidth: .infinity, minHeight: 72)
-            .foregroundStyle(model.isActive ? Color.theme(.fondo) : Color.theme(.texto))
-            .modifier(TileSurface(isActive: model.isActive))
+            .foregroundStyle(isActive ? Color.theme(.fondo) : Color.theme(.texto))
+            .modifier(TileSurface(isActive: isActive))
             .contentShape(RoundedRectangle(cornerRadius: ThemeRadius.recuadro))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(model.title), \(model.caption)")
+        .accessibilityLabel("\(title), \(caption)")
     }
 }
 

@@ -31,3 +31,10 @@ import ParlaCore
     #expect(tile.caption == "⌃⌥L")
     #expect(ModeTileModel(mode: .live, isActive: true, shortcut: nil).caption == "Leyendo")
 }
+
+@Test func laCasillaDeLaLibretaEnseñaElAtajoOAbierta() {
+    #expect(LibretaTileModel(isOpen: false, shortcut: "⌃⌥⌘T").caption == "⌃⌥⌘T")
+    #expect(LibretaTileModel(isOpen: false, shortcut: nil).caption == "Sin atajo")
+    #expect(LibretaTileModel(isOpen: true, shortcut: "⌃⌥⌘T").caption == "Abierta")
+    #expect(LibretaTileModel(isOpen: true, shortcut: nil).title == "Libreta")
+}
