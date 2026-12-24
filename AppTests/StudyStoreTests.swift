@@ -13,6 +13,13 @@ private func items(in container: ModelContainer) throws -> [StudyItem] {
     try ModelContext(container).fetch(FetchDescriptor<StudyItem>())
 }
 
+/// Como lo borra la vista: en su propio contexto.
+private func deleteAll(in container: ModelContainer) throws {
+    let context = ModelContext(container)
+    for item in try context.fetch(FetchDescriptor<StudyItem>()) { context.delete(item) }
+    try context.save()
+}
+
 private let go = LookupVerb(base: "go", spanish: "ir", tense: "Pasado simple", spanishTense: "fue / iba",
                             forms: ["go", "goes", "went", "gone", "going"], irregular: true)
 private let wentCard = LookupCard(
@@ -140,8 +147,9 @@ private let getBack = LookupCard(kind: .word, unit: "get back to", lemma: "get b
 
 @Test func borrarSeLlevaLosEjemplos() async throws {
     let (store, container) = try makeStore()
-    let id = try await store.save(wentCard, query: wentQuery, meaningIndex: nil)
-    await store.delete(id)
+    _ = try await store.save(wentCard, query: wentQuery, meaningIndex: nil)
+    try deleteAll(in: container)
+    #expect(await store.candidates(for: "went").isEmpty)
     #expect(try items(in: container).isEmpty)
     #expect(try ModelContext(container).fetch(FetchDescriptor<StudyExample>()).isEmpty)
 }

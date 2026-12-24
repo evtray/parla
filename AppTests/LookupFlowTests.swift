@@ -263,12 +263,14 @@ private func went(savedSense: Int) -> LookupCard {
 /// La borró en Estudio con la tarjeta aún abierta: guardar la vuelve a crear.
 @Test @MainActor func siLaGuardadaYaNoEstaSeGuardaDeNuevo() async throws {
     let study = makeStudy()
-    let id = try await study.store.save(wentCard, query: LookupQuery(selection: "went"), meaningIndex: nil)
+    _ = try await study.store.save(wentCard, query: LookupQuery(selection: "went"), meaningIndex: nil)
     let state = makeState(FakeSelectionExplainer([.success(went(savedSense: 0))]), study: study.store)
     defer { state.hidePanel() }
     state.lookUp("went", context: "They went away.", appName: nil)
     #expect(await eventually { readyLookup(state.visibleCards.first) != nil })
-    await study.store.delete(id)
+    let context = ModelContext(study.container)
+    context.delete(try #require(try context.fetch(FetchDescriptor<StudyItem>()).first))
+    try context.save()
     state.save(try #require(state.visibleCards.first), meaningIndex: nil)
     #expect(await eventually { studied(study.container).map(\.meaning) == ["marcharse"] })
 }

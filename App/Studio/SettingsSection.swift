@@ -200,6 +200,7 @@ struct SettingsSection: View {
                     KeyboardShortcuts.Recorder("Encender y apagar la escucha:",
                                               name: .toggleListening)
                     KeyboardShortcuts.Recorder("Capturar pantalla:", name: .captureScreen)
+                    KeyboardShortcuts.Recorder("Consultar la selección:", name: .lookUpSelection)
                     KeyboardShortcuts.Recorder("Mostrar u ocultar subtítulos:", name: .toggleSubtitles)
                     KeyboardShortcuts.Recorder("Lectura en vivo:", name: .toggleLiveReading)
                     KeyboardShortcuts.Recorder("Leer ahora:", name: .readLiveNow)

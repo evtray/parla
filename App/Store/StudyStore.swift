@@ -52,17 +52,6 @@ actor StudyStore {
         return true
     }
 
-    /// Sus ejemplos se van con ella (`deleteRule: .cascade`).
-    func delete(_ id: UUID) {
-        guard let item = item(id) else { return }
-        modelContext.delete(item)
-        do {
-            try commit()
-        } catch {
-            Log.pipeline.error("no se pudo borrar de Para estudiar: \(error.localizedDescription)")
-        }
-    }
-
     // MARK: - Privado
 
     private func addExample(from card: LookupCard, query: LookupQuery, to item: StudyItem) {

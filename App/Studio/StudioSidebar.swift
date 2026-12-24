@@ -2,7 +2,7 @@ import ParlaCore
 import SwiftData
 import SwiftUI
 
-/// El menú lateral de Estudio, hecho a mano como el del tema: los filtros del historial, los cuadernos y, abajo y
+/// El menú lateral de Estudio, hecho a mano como el del tema: los filtros del historial, lo guardado para estudiar, los cuadernos y, abajo y
 /// aparte, Ajustes. No se pliega a íconos: casi todo lo que lleva son cuadernos, y plegados serían el mismo ícono
 /// repetido.
 struct StudioSidebar: View {
@@ -11,6 +11,7 @@ struct StudioSidebar: View {
 
     @Query private var cards: [StoredCard]
     @Query private var notebooks: [Notebook]
+    @Query private var studyItems: [StudyItem]
     @Query(filter: #Predicate<NotebookLine> { $0.isSaved }) private var savedLines: [NotebookLine]
     @State private var editing: NotebookEditing?
     @State private var pendingDeletion: PendingDeletion?
@@ -22,6 +23,11 @@ struct StudioSidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     historySection
+                    SidebarRow(title: StudioSection.study.title, symbol: StudioSection.study.symbol,
+                               count: studyItems.count, isSelected: router.destination == .study) {
+                        router.select(.study)
+                    }
+                    .padding(.top, 10)
                     notebooksSection
                     SidebarRow(title: StudioSection.libreta.title, symbol: StudioSection.libreta.symbol,
                                isSelected: router.destination == .libreta) {

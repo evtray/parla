@@ -38,6 +38,8 @@ struct StudioView: View {
         switch router.destination {
         case .history:
             HistorySection(onHear: { state.hear($0) }, router: router)
+        case .study:
+            StudySection(onHear: { state.say($0) })
         case .notebook(let entry):
             // Otro cuaderno es otra vista: no arrastra el estado del anterior.
             NotebookSection(entry: entry, store: state.live.notebooks, router: router)
