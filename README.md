@@ -31,7 +31,7 @@ tiempo verbal, orden de palabras.
 | Traducción y explicación | API de Anthropic, con el modelo que elijas (Opus 5.5 por defecto) |
 | Lectura de capturas | API de Anthropic: la imagen de la región que seleccionas |
 | Subtítulos del sistema | **En tu Mac.** `SpeechAnalyzer` en inglés, la traducción de Apple y una voz de Apple, sin conexión |
-| Consulta de lo seleccionado | API de Anthropic, solo al pulsar ⌃⌥E: lo seleccionado, su oración y las acepciones parecidas que ya guardaste |
+| Consulta de lo seleccionado | API de Anthropic, al pulsar ⌃⌥E o una palabra de la tarjeta: el texto, su oración y las acepciones parecidas que ya guardaste |
 | Revisión de la libreta | API de Anthropic, solo al pulsar «Revisar», el texto y su contexto, con los datos sensibles tapados |
 | Historial | SQLite local vía SwiftData |
 
@@ -51,7 +51,9 @@ su corrección y su tema.
 
 **De una consulta (⌃⌥E) sale lo que seleccionas y la oración donde está.** Si la
 app no da la oración, Parla la busca leyendo un recuadro de la pantalla alrededor
-del puntero: esa imagen se lee en tu Mac y no sale de él. Solo viaja la oración.
+del puntero: esa imagen se lee en tu Mac y no sale de él. Viaja solo la oración; si
+el texto no tiene puntos, como en un terminal, hasta 300 letras de alrededor. No
+consultes al lado de una contraseña o una clave a la vista.
 
 ## Requisitos
 
@@ -160,8 +162,9 @@ primera vez; si Parla no sale en la lista de Ajustes del Sistema, añádela con
 tu portapapeles como estaba. Si no consigue ver la oración, enseña los
 significados más frecuentes para que elijas.
 
-No manda nada si no hay texto seleccionado, si está en español o si pasa de 600
-letras: para eso está la captura.
+No manda nada si no hay texto seleccionado o si pasa de 600 letras; tampoco si
+está claramente en español (con una o dos palabras sueltas no siempre se
+distingue). Para esos textos está la captura.
 
 **Guardar** lo lleva a **Para estudiar**, en Estudio, con su oración y su
 traducción. Si ya tenías esa acepción, te ofrece añadir la oración como otro

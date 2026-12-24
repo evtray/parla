@@ -128,8 +128,7 @@ extension LookupCard {
     /// Claude no aparece: pudo elegir mal la acepción y resaltar algo mentiría.
     public var translationHighlight: Range<String.Index>? {
         let fragment = inTranslation.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !fragment.isEmpty else { return nil }
-        return sentenceTranslation.range(of: fragment, options: [.caseInsensitive, .diacriticInsensitive])
+        return WholeWord.range(of: fragment, in: sentenceTranslation)
     }
 
     /// La guardada que Claude reconoció, entre las que se le mandaron.

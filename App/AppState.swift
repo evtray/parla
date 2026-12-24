@@ -654,6 +654,10 @@ final class AppState {
         case .spanish: notify(.spanish)
         case .ok(let selection):
             lookupNotice = nil
+            // Resuelto: hay clave, y un guardado que falló ya se puede repetir.
+            if [ExplainerError.missingAPIKey.readableMessage, Self.saveFailed].contains(setupError) {
+                setupError = nil
+            }
             Task {
                 // Van con la petición para que Claude diga si ya está guardada.
                 let saved = await study.candidates(for: selection)
@@ -676,6 +680,8 @@ final class AppState {
         return query.context == nil || card.kind == .sentence ? .saved : .alreadySaved
     }
 
+    private static let saveFailed = "No se pudo guardar en Para estudiar. Inténtalo otra vez."
+
     func save(_ presentation: CardPresentation, meaningIndex: Int?) {
         guard case .readyLookup(let card) = presentation.state, let query = presentation.lookup,
               saveState(for: presentation, meaningIndex: meaningIndex) != .saved else { return }
@@ -689,7 +695,7 @@ final class AppState {
             } catch {
                 Log.pipeline.error("no se pudo guardar la consulta: \(error.localizedDescription)")
                 presentation.savedMeanings.remove(meaningIndex)
-                setupError = "No se pudo guardar en Para estudiar. Inténtalo otra vez."
+                setupError = Self.saveFailed
             }
         }
     }

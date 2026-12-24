@@ -12,6 +12,8 @@ struct PasteboardEntry: Equatable, Sendable {
 /// el de verdad.
 protocol PasteboardAccess: AnyObject {
     var changeCount: Int { get }
+    /// Hay algo copiado, se pueda leer o no.
+    var hasContent: Bool { get }
     func snapshot() -> [[PasteboardEntry]]
     func restore(_ items: [[PasteboardEntry]])
     func string() -> String?
@@ -20,10 +22,29 @@ protocol PasteboardAccess: AnyObject {
 /// Copia lo seleccionado en la app de delante sin que el usuario pierda lo que
 /// tenía copiado: foto del portapapeles, ⌘C, leer y devolver la foto.
 enum PasteboardCopy {
+    enum Outcome: Equatable {
+        /// `nil`: la app copió algo que no es texto.
+        case copied(String?)
+        /// La app no contestó a tiempo; aún puede hacerlo: `undoLateCopy`.
+        case noAnswer(Unanswered)
+        /// macOS no deja leer lo que hay copiado: no se podría devolver.
+        case unreadable
+    }
+
+    struct Unanswered: Equatable, Sendable {
+        let saved: [[PasteboardEntry]]
+        let changeCount: Int
+    }
+
+    /// Da tiempo a una app Electron recién despertada, que contesta más tarde la
+    /// primera vez.
+    static let answerTimeout = Duration.milliseconds(800)
+
     static func copySelection(from pasteboard: any PasteboardAccess,
                               sendCopy: () -> Void,
-                              timeout: Duration = .milliseconds(350)) async -> String? {
+                              timeout: Duration = answerTimeout) async -> Outcome {
         let saved = pasteboard.snapshot()
+        guard !pasteboard.hasContent || saved.contains(where: { !$0.isEmpty }) else { return .unreadable }
         let before = pasteboard.changeCount
         sendCopy()
 
@@ -35,15 +56,34 @@ enum PasteboardCopy {
               pasteboard.changeCount == before || pasteboard.string() == nil {
             try? await Task.sleep(for: .milliseconds(20))
         }
-        // Si la app no copió nada, el portapapeles sigue intacto: no se toca.
-        guard pasteboard.changeCount != before else { return nil }
+        guard pasteboard.changeCount != before else {
+            return .noAnswer(Unanswered(saved: saved, changeCount: before))
+        }
         let text = pasteboard.string()
         pasteboard.restore(saved)
-        return text
+        return .copied(text)
+    }
+
+    /// Si la app copia cuando ya nadie la espera, devuelve lo que había. No toca
+    /// nada si el usuario hizo algo entretanto (`userActed`): esa copia puede
+    /// ser suya.
+    static func undoLateCopy(_ unanswered: Unanswered, in pasteboard: any PasteboardAccess,
+                             within window: Duration, userActed: @Sendable () -> Bool) async {
+        let clock = ContinuousClock()
+        let deadline = clock.now + window
+        while clock.now < deadline, pasteboard.changeCount == unanswered.changeCount {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        guard pasteboard.changeCount != unanswered.changeCount, !userActed() else { return }
+        // La app vacía y escribe en dos pasos: que termine antes de devolverlo.
+        try? await Task.sleep(for: .milliseconds(50))
+        pasteboard.restore(unanswered.saved)
     }
 }
 
 extension NSPasteboard: PasteboardAccess {
+    var hasContent: Bool { !(types ?? []).isEmpty }
+
     func snapshot() -> [[PasteboardEntry]] {
         (pasteboardItems ?? []).map { item in
             item.types.compactMap { type in

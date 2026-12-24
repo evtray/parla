@@ -162,3 +162,13 @@ private let getBack = LookupCard(kind: .word, unit: "get back to", lemma: "get b
         query: LookupQuery(selection: "look forward to seeing"), meaningIndex: nil)
     #expect(await store.candidates(for: "look forward to meeting").map(\.id) == [id])
 }
+
+/// Claude explicó como oración un trozo de otra más larga: su traducción es la
+/// del trozo, y pegarla a la oración entera enseñaría algo falso.
+@Test func unTrozoExplicadoComoOracionNoGuardaEjemplo() async throws {
+    let (store, container) = try makeStore()
+    let card = LookupCard(kind: .sentence, unit: "the build failed", sentenceTranslation: "la compilación falló")
+    _ = try await store.save(card, query: LookupQuery(
+        selection: "the build failed", context: "We are late because the build failed."), meaningIndex: nil)
+    #expect(try items(in: container).first?.examples?.isEmpty == true)
+}

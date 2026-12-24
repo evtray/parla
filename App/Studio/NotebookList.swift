@@ -1,4 +1,5 @@
 import Foundation
+import ParlaCore
 
 enum NotebookListEntry: Hashable {
     case notebook(UUID)
@@ -19,7 +20,6 @@ enum ExpressionHighlight {
     static func ranges(of phrases: [String], in english: String) -> [Range<String.Index>] {
         phrases
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .compactMap { english.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) }
+            .compactMap { WholeWord.range(of: $0, in: english) }
     }
 }

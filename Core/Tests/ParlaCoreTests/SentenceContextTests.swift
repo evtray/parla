@@ -88,3 +88,77 @@ private func paragraph(_ texts: [String], top: CGFloat) -> [ReadLine] {
                                      near: CGPoint(x: 0.5, y: 0.52))
             == "Sure, we will get back to you.")
 }
+
+private func line(_ text: String, x: CGFloat = 0.1, y: CGFloat, width: CGFloat = 0.8) -> ReadLine {
+    ReadLine(text: text, box: CGRect(x: x, y: y, width: width, height: 0.05))
+}
+
+/// El centro de una línea larga queda lejos aunque el puntero esté encima de la
+/// palabra: manda la línea donde está el puntero.
+@Test func laLineaDelPunteroGanaAunqueHayaUnaCortaCerca() {
+    let lines = [line("They will charge you.", y: 0.56, width: 0.25),
+                 line("Who is in charge of the deploy this week and the next one?", y: 0.5)]
+    #expect(SentenceContext.sentence(containing: "charge", in: lines, near: CGPoint(x: 0.25, y: 0.52))
+            == "Who is in charge of the deploy this week and the next one?")
+}
+
+@Test func laSeleccionSoloValeComoPalabraEntera() {
+    let above = [line("Start with the docs.", y: 0.56), line("Then send it today.", y: 0.5)]
+    #expect(SentenceContext.sentence(containing: "it", in: above, near: CGPoint(x: 0.3, y: 0.555))
+            == "Then send it today.")
+    let same = [line("The goal is clear. We go live on Monday.", y: 0.5)]
+    #expect(SentenceContext.sentence(containing: "go", in: same, near: CGPoint(x: 0.55, y: 0.52))
+            == "We go live on Monday.")
+}
+
+@Test func dosVecesEnLaMismaLineaGanaLaDelPuntero() {
+    let lines = [line("The issue is old. This issue is new.", y: 0.5)]
+    #expect(SentenceContext.sentence(containing: "issue", in: lines, near: CGPoint(x: 0.65, y: 0.52))
+            == "This issue is new.")
+    #expect(SentenceContext.sentence(containing: "issue", in: lines, near: CGPoint(x: 0.2, y: 0.52))
+            == "The issue is old.")
+}
+
+/// Seleccionó con el teclado y el puntero estaba en otra parte.
+@Test func conElPunteroLejosNoHayContexto() {
+    let lines = [line("The deadline slipped again.", y: 0.1)]
+    #expect(SentenceContext.sentence(containing: "deadline", in: lines,
+                                     near: CGPoint(x: 0.5, y: 0.9)) == nil)
+}
+
+/// Una barra lateral a la altura del párrafo, como la de Orca.
+@Test func unaBarraLateralNoParteElParrafo() {
+    let sidebar = [line("Workspaces", x: 0.02, y: 0.53, width: 0.2),
+                   line("Settings", x: 0.02, y: 0.47, width: 0.2)]
+    let text = [line("Thanks for writing, we will get", x: 0.35, y: 0.5, width: 0.6),
+                line("back to you tomorrow about the", x: 0.35, y: 0.44, width: 0.6),
+                line("invoice.", x: 0.35, y: 0.38, width: 0.15)]
+    let whole = "Thanks for writing, we will get back to you tomorrow about the invoice."
+    #expect(SentenceContext.sentence(containing: "tomorrow", in: sidebar + text,
+                                     near: CGPoint(x: 0.7, y: 0.46)) == whole)
+    #expect(SentenceContext.sentence(containing: "get back", in: sidebar + text,
+                                     near: CGPoint(x: 0.9, y: 0.52)) == whole)
+}
+
+/// Un punto anidado, con otro margen, sí separa a los dos de fuera.
+@Test func unaLineaSangradaEnMedioSiSepara() {
+    let lines = [line("Update the docs", y: 0.5), line("only the public ones", x: 0.2, y: 0.44, width: 0.5),
+                 line("Ship the fix.", y: 0.38)]
+    #expect(SentenceContext.sentence(containing: "fix", in: lines, near: CGPoint(x: 0.4, y: 0.4))
+            == "Ship the fix.")
+}
+
+// MARK: - Desde un párrafo que da la app
+
+private let repeated = "They charge a fee. Who is in charge today?"
+
+@Test func laSeleccionRepetidaUsaSuPosicion() {
+    #expect(SentenceContext.sentence(in: repeated, selection: "charge", offset: 29) == "Who is in charge today?")
+    #expect(SentenceContext.sentence(in: repeated, selection: "charge", offset: 5) == "They charge a fee.")
+}
+
+@Test func repetidaYSinPosicionNoSeAdivina() {
+    #expect(SentenceContext.sentence(in: repeated, selection: "charge", offset: nil) == nil)
+    #expect(SentenceContext.sentence(in: repeated, selection: "fee", offset: nil) == "They charge a fee.")
+    #expect(SentenceContext.sentence(in: repeated, selection: "invoice", offset: 3) == nil)
+}

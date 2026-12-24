@@ -16,8 +16,17 @@ enum AccessibilitySelection {
 
     static func read() async -> SelectedText? {
         guard let app = await frontmost() else { return nil }
-        let application = AXUIElementCreateApplication(app.pid)
-        AXUIElementSetMessagingTimeout(application, messagingTimeout)
+        // Sobre Parla misma, la API no manda un mensaje a otro proceso: llama a
+        // AppKit en este hilo, y tiene que ser el principal.
+        if app.pid == getpid() { return await MainActor.run { selection(pid: app.pid, name: app.name) } }
+        return selection(pid: app.pid, name: app.name)
+    }
+
+    private static func selection(pid: pid_t, name: String?) -> SelectedText? {
+        // En el elemento del sistema vale para todos los de este proceso; en el
+        // de la app no valdría para el elemento con el foco.
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), messagingTimeout)
+        let application = AXUIElementCreateApplication(pid)
         // Chromium (Orca, Claude, VS Code) solo expone su árbol si alguien lo
         // pide. Las demás apps ignoran el atributo.
         AXUIElementSetAttributeValue(application, "AXManualAccessibility" as CFString,
@@ -26,21 +35,41 @@ enum AccessibilitySelection {
 
         if let text = string(focused, kAXSelectedTextAttribute), !text.allSatisfy(\.isWhitespace) {
             return SelectedText(text: text, context: valueContext(focused),
-                                appName: app.name, path: .accessibility)
+                                appName: name, path: .accessibility)
         }
         // Las páginas web exponen la selección con marcadores de texto.
         if let marked = markedSelection(focused) {
             return SelectedText(text: marked.text, context: marked.context,
-                                appName: app.name, path: .accessibility)
+                                appName: name, path: .accessibility)
         }
         return nil
     }
 
     static func copy() async -> SelectedText? {
+        // Una copia tardía de la consulta anterior se deshace antes de esta: si
+        // no, se guardaría como si fuera lo que el usuario tenía copiado.
+        await lateCopy?.value
         let name = await frontmost()?.name
-        let text = await PasteboardCopy.copySelection(from: NSPasteboard.general) { sendCommandC() }
-        return text.map { SelectedText(text: $0, context: nil, appName: name, path: .copy) }
+        let outcome = await PasteboardCopy.copySelection(from: NSPasteboard.general) { sendCommandC() }
+        switch outcome {
+        case .copied(let text):
+            return text.map { SelectedText(text: $0, context: nil, appName: name, path: .copy) }
+        case .unreadable:
+            Log.pipeline.error("selección: macOS no deja leer el portapapeles; no se copia")
+            return nil
+        case .noAnswer(let unanswered):
+            let sent = ContinuousClock.now - PasteboardCopy.answerTimeout
+            await MainActor.run {
+                lateCopy = Task {
+                    await PasteboardCopy.undoLateCopy(unanswered, in: NSPasteboard.general,
+                                                      within: .milliseconds(1200)) { userActed(since: sent) }
+                }
+            }
+            return nil
+        }
     }
+
+    @MainActor private static var lateCopy: Task<Void, Never>?
 
     // MARK: - Ayudantes
 
@@ -48,6 +77,15 @@ enum AccessibilitySelection {
         await MainActor.run {
             guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
             return (app.processIdentifier, app.localizedName)
+        }
+    }
+
+    /// Una tecla o un clic del usuario desde `instant`. Los 0,1 s de margen son
+    /// del propio ⌘C de Parla.
+    private static func userActed(since instant: ContinuousClock.Instant) -> Bool {
+        let elapsed = (ContinuousClock.now - instant) / .seconds(1) - 0.1
+        return [CGEventType.keyDown, .leftMouseDown, .rightMouseDown].contains {
+            CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) < elapsed
         }
     }
 
@@ -82,10 +120,20 @@ enum AccessibilitySelection {
         guard let start = parameterized(element, "AXStartTextMarkerForTextMarkerRange", selection),
               let paragraph = parameterized(element, "AXParagraphTextMarkerRangeForTextMarker", start),
               let paragraphText = parameterized(element, "AXStringForTextMarkerRange",
-                                                paragraph) as? String,
-              let range = paragraphText.range(of: text)
+                                                paragraph) as? String
         else { return (text, nil) }
-        return (text, SentenceContext.sentence(in: paragraphText, around: range))
+        return (text, SentenceContext.sentence(in: paragraphText, selection: text,
+                                               offset: offset(of: start, in: paragraph, element)))
+    }
+
+    /// Cuántas letras hay entre el principio del párrafo y la selección: dice
+    /// cuál es, si la palabra sale dos veces.
+    private static func offset(of start: CFTypeRef, in paragraph: CFTypeRef, _ element: AXUIElement) -> Int? {
+        guard let first = parameterized(element, "AXStartTextMarkerForTextMarkerRange", paragraph),
+              let before = parameterized(element, "AXTextMarkerRangeForUnorderedTextMarkers",
+                                         [first, start] as CFArray)
+        else { return nil }
+        return (parameterized(element, "AXStringForTextMarkerRange", before) as? String)?.count
     }
 
     private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {

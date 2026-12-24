@@ -68,7 +68,11 @@ struct PanelView: View {
                 }
 
                 if let error = state.setupError {
-                    Banner(tone: .danger) { Text(error) }
+                    Banner(tone: .danger) {
+                        Text(error).fixedSize(horizontal: false, vertical: true)
+                    } trailing: {
+                        IconButton("xmark", help: "Quitar", size: 24) { state.dismiss(.setup(error)) }
+                    }
                 }
 
                 if showsQueue {

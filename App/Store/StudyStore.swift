@@ -55,9 +55,11 @@ actor StudyStore {
     // MARK: - Privado
 
     private func addExample(from card: LookupCard, query: LookupQuery, to item: StudyItem) {
-        guard let sentence = query.context else { return }
+        // Una oración guardada ya es su propio ejemplo; y si es un trozo de otra
+        // más larga, su traducción no es la de la larga.
+        guard card.kind != .sentence, let sentence = query.context else { return }
         let normal = StudyText.normal(sentence)
-        // Ni la oración guardada como ejemplo de sí misma, ni dos veces la misma.
+        // Ni la unidad como ejemplo de sí misma, ni dos veces la misma.
         guard normal != StudyText.normal(item.unit),
               !(item.examples ?? []).contains(where: { StudyText.normal($0.sentence) == normal })
         else { return }

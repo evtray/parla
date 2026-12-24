@@ -32,76 +32,148 @@ public enum SentenceContext {
         return result.isEmpty || result == selection ? nil : result
     }
 
+    // MARK: - Desde un párrafo que da la app
+
+    /// `offset`: cuántas letras hay en el párrafo antes de la selección. Sin
+    /// él, una selección repetida no se adivina: `nil`.
+    public static func sentence(in paragraph: String, selection: String, offset: Int?) -> String? {
+        var found: [Range<String.Index>] = []
+        var from = paragraph.startIndex
+        while !selection.isEmpty, let range = paragraph.range(of: selection, range: from..<paragraph.endIndex) {
+            found.append(range)
+            from = range.upperBound
+        }
+        if let offset {
+            return found
+                .min { abs(position($0, in: paragraph) - offset) < abs(position($1, in: paragraph) - offset) }
+                .flatMap { sentence(in: paragraph, around: $0) }
+        }
+        return found.count == 1 ? sentence(in: paragraph, around: found[0]) : nil
+    }
+
+    private static func position(_ range: Range<String.Index>, in text: String) -> Int {
+        text.distance(from: text.startIndex, to: range.lowerBound)
+    }
+
     // MARK: - Desde líneas leídas en la pantalla
 
     /// La oración de la selección entre unas líneas leídas con Vision, para las
-    /// apps que no dan contexto (un terminal). Si la selección sale varias
-    /// veces, gana la más cercana a `pointer`, en el mismo espacio normalizado
-    /// que las cajas. `nil` si no aparece: mejor sin contexto que con el de otra
-    /// parte de la pantalla.
+    /// apps que no dan contexto (un terminal). `pointer` va en el mismo espacio
+    /// normalizado que las cajas: si la selección sale varias veces, gana la de
+    /// la línea donde está. `nil` si no aparece cerca: mejor sin contexto que
+    /// con el de otra parte de la pantalla.
     public static func sentence(containing selection: String, in lines: [ReadLine],
                                 near pointer: CGPoint) -> String? {
         guard let pattern = pattern(for: selection) else { return nil }
-        let lines = lines.sorted { $0.box.maxY > $1.box.maxY }
-
-        // Cada aparición: la primera línea y cuántas ocupa (una, o dos si la
-        // selección cae partida entre una línea y la siguiente).
-        var found: [(first: Int, count: Int, center: CGPoint)] = []
-        for index in lines.indices {
-            if lines[index].text.range(of: pattern, options: [.regularExpression,
-                                                               .caseInsensitive]) != nil {
-                found.append((index, 1, center(lines[index].box)))
-            } else if index + 1 < lines.count, adjacent(lines[index], lines[index + 1]),
-                      (lines[index].text + " " + lines[index + 1].text)
-                        .range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil {
-                let both = lines[index].box.union(lines[index + 1].box)
-                found.append((index, 2, center(both)))
-            }
+        let occurrences = lines.indices.flatMap { occurrences(of: pattern, startingAt: $0, in: lines) }
+        let near = occurrences.compactMap { occurrence in
+            occurrence.closeness(to: pointer).map { (occurrence, $0) }
         }
-        guard let best = found.min(by: {
-            distance($0.center, pointer) < distance($1.center, pointer)
-        }) else { return nil }
+        guard let best = near.min(by: { $0.1 < $1.1 })?.0 else { return nil }
 
         // El bloque: las líneas vecinas sin un hueco de párrafo en medio.
-        var first = best.first
-        var last = best.first + best.count - 1
-        while first > 0, adjacent(lines[first - 1], lines[first]) { first -= 1 }
-        while last + 1 < lines.count, adjacent(lines[last], lines[last + 1]) { last += 1 }
+        var before: [Int] = []
+        while let previous = neighbor(of: before.first ?? best.first, in: lines, above: true) {
+            before.insert(previous, at: 0)
+        }
+        var rest = best.second.map { [best.first, $0] } ?? [best.first]
+        while let next = neighbor(of: rest[rest.count - 1], in: lines, above: false) { rest.append(next) }
 
-        let before = lines[first..<best.first].map(\.text).joined(separator: " ")
-        let text = lines[first...last].map(\.text).joined(separator: " ")
-        // Se busca desde la línea de la aparición elegida, no desde el
-        // principio del bloque, que puede tener otra antes.
-        let offset = before.isEmpty ? 0 : before.count + 1
-        let from = text.index(text.startIndex, offsetBy: offset)
-        guard let range = text.range(of: pattern, options: [.regularExpression, .caseInsensitive],
-                                     range: from..<text.endIndex)
-        else { return nil }
-        return sentence(in: text, around: range)
+        let lead = before.map { lines[$0].text + " " }.joined()
+        let text = lead + rest.map { lines[$0].text }.joined(separator: " ")
+        let start = text.index(text.startIndex, offsetBy: lead.count + best.offset)
+        return sentence(in: text, around: start..<text.index(start, offsetBy: best.length))
     }
 
-    /// Las palabras de la selección, separadas por cualquier espacio.
-    private static func pattern(for selection: String) -> String? {
+    /// Una aparición de la selección: en una línea, o partida entre una y la
+    /// siguiente.
+    private struct Occurrence {
+        let first: Int
+        let second: Int?
+        /// En letras, desde el principio de la primera línea.
+        let offset: Int
+        let length: Int
+        /// Dónde está, más o menos: a lo ancho se estima por el número de letras.
+        let boxes: [CGRect]
+
+        /// Primero cuenta la altura, en medias líneas, y después lo que falta a
+        /// los lados. `nil` a más de dos líneas: el puntero no está ahí, y lo
+        /// que se seleccionó con el teclado puede ser otra aparición.
+        func closeness(to pointer: CGPoint) -> (CGFloat, CGFloat)? {
+            boxes.compactMap { box -> (CGFloat, CGFloat)? in
+                let away = max(box.minY - pointer.y, pointer.y - box.maxY, 0) / max(box.height, .ulpOfOne)
+                guard away <= 2 else { return nil }
+                return ((away * 2).rounded(.down), max(box.minX - pointer.x, pointer.x - box.maxX, 0))
+            }
+            .min { $0 < $1 }
+        }
+    }
+
+    private static func occurrences(of pattern: NSRegularExpression, startingAt index: Int,
+                                    in lines: [ReadLine]) -> [Occurrence] {
+        let line = lines[index]
+        let inLine = matches(of: pattern, in: line.text).map { match in
+            Occurrence(first: index, second: nil, offset: match.offset, length: match.length,
+                       boxes: [part(of: line, from: match.offset, length: match.length)])
+        }
+        guard let next = neighbor(of: index, in: lines, above: false) else { return inLine }
+        let end = line.text.count
+        let split = matches(of: pattern, in: line.text + " " + lines[next].text)
+            .filter { $0.offset < end && $0.offset + $0.length > end + 1 }
+            .map { match in
+                Occurrence(first: index, second: next, offset: match.offset, length: match.length,
+                           boxes: [part(of: line, from: match.offset, length: end - match.offset),
+                                   part(of: lines[next], from: 0,
+                                        length: match.offset + match.length - end - 1)])
+            }
+        return inLine + split
+    }
+
+    private static func matches(of pattern: NSRegularExpression,
+                                in text: String) -> [(offset: Int, length: Int)] {
+        pattern.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+            Range(match.range, in: text).map {
+                (position($0, in: text), text.distance(from: $0.lowerBound, to: $0.upperBound))
+            }
+        }
+    }
+
+    private static func part(of line: ReadLine, from offset: Int, length: Int) -> CGRect {
+        let letter = line.box.width / CGFloat(max(line.text.count, 1))
+        return CGRect(x: line.box.minX + letter * CGFloat(offset), y: line.box.minY,
+                      width: letter * CGFloat(length), height: line.box.height)
+    }
+
+    /// Las palabras de la selección, enteras y separadas por cualquier espacio:
+    /// «it» no está en «with».
+    private static func pattern(for selection: String) -> NSRegularExpression? {
         let words = selection.split(whereSeparator: \.isWhitespace)
-        guard !words.isEmpty else { return nil }
-        return words.map { NSRegularExpression.escapedPattern(for: String($0)) }
-            .joined(separator: "\\s+")
+        guard let first = words.first?.first, let last = words.last?.last else { return nil }
+        func isWord(_ character: Character) -> Bool { character.isLetter || character.isNumber }
+        let body = words.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s+")
+        return try? NSRegularExpression(
+            pattern: (isWord(first) ? "(?<![\\p{L}\\p{N}])" : "") + body
+                + (isWord(last) ? "(?![\\p{L}\\p{N}])" : ""),
+            options: .caseInsensitive)
     }
 
-    /// Dos líneas seguidas del mismo bloque: poco hueco entre ellas y el mismo
-    /// margen izquierdo. Un hueco de 1,5 alturas de línea ya es otro párrafo.
-    private static func adjacent(_ upper: ReadLine, _ lower: ReadLine) -> Bool {
-        let gap = upper.box.minY - lower.box.maxY
-        let height = max(upper.box.height, lower.box.height)
-        return gap < 1.5 * height && abs(upper.box.minX - lower.box.minX) <= 0.03
-    }
-
-    private static func center(_ box: CGRect) -> CGPoint {
-        CGPoint(x: box.midX, y: box.midY)
-    }
-
-    private static func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
-        hypot(a.x - b.x, a.y - b.y)
+    /// La línea de encima o de debajo, si es del mismo bloque: poco hueco y el
+    /// mismo margen izquierdo. Un hueco de 1,5 alturas ya es otro párrafo. Solo
+    /// cuentan las que comparten columna: una barra lateral a la misma altura no
+    /// está en medio.
+    private static func neighbor(of index: Int, in lines: [ReadLine], above: Bool) -> Int? {
+        let box = lines[index].box
+        let nearest = lines.indices
+            .filter { other in
+                let candidate = lines[other].box
+                return other != index && candidate.minX < box.maxX && candidate.maxX > box.minX
+                    && (above ? candidate.midY > box.midY : candidate.midY < box.midY)
+            }
+            .min { abs(lines[$0].box.midY - box.midY) < abs(lines[$1].box.midY - box.midY) }
+        guard let nearest else { return nil }
+        let other = lines[nearest].box
+        let gap = above ? other.minY - box.maxY : box.minY - other.maxY
+        return gap < 1.5 * max(box.height, other.height) && abs(other.minX - box.minX) <= 0.03 ? nearest : nil
     }
 
     /// `maxLength` letras centradas en la selección, sin cortar palabras.

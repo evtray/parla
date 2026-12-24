@@ -290,3 +290,17 @@ private func went(savedSense: Int) -> LookupCard {
     state.save(card, meaningIndex: nil)
     #expect(await eventually { studied(study.container).count == 2 })
 }
+
+/// El aviso de la clave no se queda en el panel cuando ya está puesta.
+@Test @MainActor func conLaClavePuestaSeVaElAvisoDeQueFalta() async {
+    var key: String?
+    let state = AppState(selectionReader: reader("went"), lookupKey: { key }, study: makeStudy().store,
+                         makeSelectionExplainer: { _ in FakeSelectionExplainer([.success(wentCard)]) })
+    defer { state.hidePanel() }
+    state.lookUp("went", context: nil, appName: nil)
+    #expect(state.setupError == ExplainerError.missingAPIKey.readableMessage)
+    key = "k"
+    state.lookUp("went", context: nil, appName: nil)
+    #expect(state.setupError == nil)
+    #expect(await eventually { readyLookup(state.visibleCards.first) != nil })
+}
