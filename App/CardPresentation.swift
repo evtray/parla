@@ -27,6 +27,9 @@ final class CardPresentation: Identifiable {
     /// Una captura o una consulta plegada es una sola línea en el panel: así se
     /// vuelve a una anterior sin recorrer textos largos. La nueva llega abierta.
     var isExpanded = true
+    /// Lo guardado desde esta tarjeta: `nil` es la glosa principal; un número,
+    /// esa acepción de `meanings`.
+    var savedMeanings: Set<Int?> = []
 
     nonisolated var id: UUID {
         switch origin {

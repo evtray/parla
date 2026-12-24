@@ -130,3 +130,44 @@ enum LegacySchema: VersionedSchema {
     try context.save()
     #expect(try context.fetch(FetchDescriptor<NoteRecord>()).count == 1)
 }
+
+/// La base de antes de «Para estudiar»: conserva lo que tenía, y lo guardado
+/// vuelve entero al abrirla otra vez, con sus listas de verbos y partes.
+@Test func unaBaseSinParaEstudiarAbreConLosModelosNuevos() async throws {
+    let url = FileManager.default.temporaryDirectory
+        .appending(path: "parla-estudiar-\(UUID().uuidString).store")
+    defer {
+        for suffix in ["", "-shm", "-wal"] {
+            try? FileManager.default.removeItem(atPath: url.path + suffix)
+        }
+    }
+
+    do {
+        let before = try ModelContainer(for: StoredCard.self, Notebook.self, NotebookLine.self,
+                                        StoredExpression.self, NoteRecord.self, ErrorRecord.self,
+                                        DictionaryWord.self, configurations: ModelConfiguration(url: url))
+        let context = ModelContext(before)
+        context.insert(NoteRecord(id: UUID(), createdAt: .now, updatedAt: .now, text: "hola", words: 1,
+                                  reviews: 0, copied: false))
+        try context.save()
+    }
+
+    let verb = LookupVerb(base: "go", spanish: "ir", tense: "Pasado simple", spanishTense: "fue / iba",
+                          forms: ["go", "goes", "went", "gone", "going"], irregular: true)
+    let part = LookupPart(english: "went", spanish: "se fue")
+    do {
+        let current = try Persistence.makeContainer(ModelConfiguration(url: url))
+        #expect(try ModelContext(current).fetch(FetchDescriptor<NoteRecord>()).first?.text == "hola")
+        _ = try await StudyStore(modelContainer: current).save(
+            LookupCard(kind: .verb, unit: "went", lemma: "go", meaning: "se fue", verbs: [verb], parts: [part]),
+            query: LookupQuery(selection: "went", context: "She went home."), meaningIndex: nil)
+    }
+
+    let reopened = ModelContext(try Persistence.makeContainer(ModelConfiguration(url: url)))
+    #expect(try reopened.fetch(FetchDescriptor<NoteRecord>()).count == 1)
+    let item = try #require(try reopened.fetch(FetchDescriptor<StudyItem>()).first)
+    #expect(item.verbs == [verb])
+    #expect(item.parts == [part])
+    #expect(item.searchForms.contains("gone"))
+    #expect(item.examples?.first?.sentence == "She went home.")
+}

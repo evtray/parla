@@ -136,9 +136,11 @@ final class AppState {
 
     init(selectionReader: SelectionReader = .live,
          lookupKey: @escaping () -> String? = { KeychainStore.shared.apiKey },
+         study: StudyStore = StudyStore(modelContainer: Persistence.container),
          makeSelectionExplainer: ((_ apiKey: String) -> any SelectionExplainer)? = nil) {
         self.selectionReader = selectionReader
         self.lookupKey = lookupKey
+        self.study = study
         self.makeSelectionExplainer = makeSelectionExplainer
         windows = WindowCoordinator(
             studioContent: { [unowned self] router in
@@ -602,6 +604,8 @@ final class AppState {
 
     @ObservationIgnored private let selectionReader: SelectionReader
     @ObservationIgnored private let lookupKey: () -> String?
+    /// «Para estudiar»: lo que se guarda de las consultas.
+    @ObservationIgnored let study: StudyStore
     /// `nil`: Claude, con el modelo elegido en Ajustes.
     @ObservationIgnored private let makeSelectionExplainer: ((String) -> any SelectionExplainer)?
     /// Una lectura a la vez: dos ⌘C cruzados dejarían el portapapeles cambiado.
@@ -650,11 +654,52 @@ final class AppState {
         case .spanish: notify(.spanish)
         case .ok(let selection):
             lookupNotice = nil
-            let presentation = CardPresentation(lookup: LookupQuery(
-                selection: selection, context: context, appName: appName))
-            present(presentation)
-            sendLookup(presentation, apiKey: apiKey)
+            Task {
+                // Van con la petición para que Claude diga si ya está guardada.
+                let saved = await study.candidates(for: selection)
+                let presentation = CardPresentation(lookup: LookupQuery(
+                    selection: selection, context: context, appName: appName, savedSenses: saved))
+                present(presentation)
+                sendLookup(presentation, apiKey: apiKey)
+            }
         }
+    }
+
+    /// Qué ofrece «Guardar» en una consulta: la glosa principal (`nil`) o una
+    /// de sus acepciones.
+    func saveState(for presentation: CardPresentation, meaningIndex: Int?) -> LookupSaveState {
+        if presentation.savedMeanings.contains(meaningIndex) { return .saved }
+        guard meaningIndex == nil, case .readyLookup(let card) = presentation.state,
+              let query = presentation.lookup, Self.savedSense(of: card, in: query) != nil
+        else { return .notSaved }
+        // Sin una oración nueva no hay ejemplo que añadir.
+        return query.context == nil || card.kind == .sentence ? .saved : .alreadySaved
+    }
+
+    func save(_ presentation: CardPresentation, meaningIndex: Int?) {
+        guard case .readyLookup(let card) = presentation.state, let query = presentation.lookup,
+              saveState(for: presentation, meaningIndex: meaningIndex) != .saved else { return }
+        let existing = meaningIndex == nil ? Self.savedSense(of: card, in: query) : nil
+        // Antes de escribir: dos pulsaciones seguidas no guardan dos veces.
+        presentation.savedMeanings.insert(meaningIndex)
+        Task {
+            do {
+                if let existing, try await study.addExample(to: existing.id, from: card, query: query) { return }
+                _ = try await study.save(card, query: query, meaningIndex: meaningIndex)
+            } catch {
+                Log.pipeline.error("no se pudo guardar la consulta: \(error.localizedDescription)")
+                presentation.savedMeanings.remove(meaningIndex)
+                setupError = "No se pudo guardar en Para estudiar. Inténtalo otra vez."
+            }
+        }
+    }
+
+    /// La guardada que Claude reconoció. Con una oración pueden viajar como
+    /// parecidas las palabras que contiene: solo cuenta si es ella misma.
+    private static func savedSense(of card: LookupCard, in query: LookupQuery) -> SavedSense? {
+        guard let sense = card.matchedSense(in: query) else { return nil }
+        guard card.kind == .sentence else { return sense }
+        return StudyText.normal(sense.lemma) == StudyText.normal(card.unit) ? sense : nil
     }
 
     /// Una palabra o un trozo pulsado en la tarjeta de una oración, que pasa a

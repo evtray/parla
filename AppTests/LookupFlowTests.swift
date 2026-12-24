@@ -1,5 +1,6 @@
 import Foundation
 import ParlaCore
+import SwiftData
 import Synchronization
 import Testing
 @testable import Parla
@@ -44,8 +45,20 @@ private func reader(_ text: String?, context: String? = "She went home.", truste
 
 @MainActor
 private func makeState(_ explainer: FakeSelectionExplainer,
-                       reading: SelectionReader = reader("went")) -> AppState {
-    AppState(selectionReader: reading, lookupKey: { "k" }, makeSelectionExplainer: { _ in explainer })
+                       reading: SelectionReader = reader("went"),
+                       study: StudyStore? = nil) -> AppState {
+    AppState(selectionReader: reading, lookupKey: { "k" }, study: study ?? makeStudy().store,
+             makeSelectionExplainer: { _ in explainer })
+}
+
+/// Un «Para estudiar» propio: el de la app anfitriona lo comparten los tests.
+private func makeStudy() -> (store: StudyStore, container: ModelContainer) {
+    let container = try! Persistence.makeContainer(ModelConfiguration(isStoredInMemoryOnly: true))
+    return (StudyStore(modelContainer: container), container)
+}
+
+private func studied(_ container: ModelContainer) -> [StudyItem] {
+    (try? ModelContext(container).fetch(FetchDescriptor<StudyItem>())) ?? []
 }
 
 /// Espera a que se cumpla, con un tope de dos segundos.
@@ -169,4 +182,109 @@ private func hasFailed(_ card: CardPresentation?) -> Bool {
     try? await Task.sleep(for: .milliseconds(80))
     #expect(state.setupError == ExplainerError.missingAPIKey.readableMessage)
     #expect(reads.count == 0)
+}
+
+// MARK: - Guardar
+
+private func went(savedSense: Int) -> LookupCard {
+    LookupCard(kind: .verb, unit: "went", lemma: "go", meaning: "marcharse",
+               sentenceTranslation: "Se fueron.", savedSense: savedSense)
+}
+
+@Test @MainActor func laConsultaMandaLasGuardadasParecidas() async throws {
+    let explainer = FakeSelectionExplainer([.success(wentCard)])
+    let study = makeStudy()
+    let id = try await study.store.save(wentCard, query: LookupQuery(selection: "went"), meaningIndex: nil)
+    let state = makeState(explainer, study: study.store)
+    defer { state.hidePanel() }
+    state.lookUp("went", context: "They went away.", appName: nil)
+    #expect(await eventually { !explainer.queries.isEmpty })
+    #expect(explainer.queries.first?.savedSenses == [SavedSense(id: id, lemma: "go", meaning: "se fue")])
+}
+
+@Test @MainActor func unSentidoYaGuardadoOfreceAnadirEjemplo() async throws {
+    let study = makeStudy()
+    _ = try await study.store.save(wentCard, query: LookupQuery(selection: "went", context: "She went home."),
+                                   meaningIndex: nil)
+    let state = makeState(FakeSelectionExplainer([.success(went(savedSense: 0))]), study: study.store)
+    defer { state.hidePanel() }
+    state.lookUp("went", context: "They went away.", appName: nil)
+    #expect(await eventually { readyLookup(state.visibleCards.first) != nil })
+    let card = try #require(state.visibleCards.first)
+    #expect(state.saveState(for: card, meaningIndex: nil) == .alreadySaved)
+    state.save(card, meaningIndex: nil)
+    #expect(state.saveState(for: card, meaningIndex: nil) == .saved)
+    #expect(await eventually { studied(study.container).first?.examples?.count == 2 })
+    #expect(studied(study.container).count == 1)
+}
+
+@Test @MainActor func unSentidoFueraDeRangoSeGuardaComoNuevo() async throws {
+    let study = makeStudy()
+    _ = try await study.store.save(wentCard, query: LookupQuery(selection: "went"), meaningIndex: nil)
+    let state = makeState(FakeSelectionExplainer([.success(went(savedSense: 7))]), study: study.store)
+    defer { state.hidePanel() }
+    state.lookUp("went", context: "They went away.", appName: nil)
+    #expect(await eventually { readyLookup(state.visibleCards.first) != nil })
+    let card = try #require(state.visibleCards.first)
+    #expect(state.saveState(for: card, meaningIndex: nil) == .notSaved)
+    state.save(card, meaningIndex: nil)
+    #expect(await eventually { studied(study.container).count == 2 })
+}
+
+@Test @MainActor func guardarDosVecesNoDuplica() async throws {
+    let study = makeStudy()
+    let state = makeState(FakeSelectionExplainer([.success(wentCard)]), study: study.store)
+    defer { state.hidePanel() }
+    state.lookUp("went", context: "She went home.", appName: nil)
+    #expect(await eventually { readyLookup(state.visibleCards.first) != nil })
+    let card = try #require(state.visibleCards.first)
+    state.save(card, meaningIndex: nil)
+    state.save(card, meaningIndex: nil)
+    #expect(await eventually { !studied(study.container).isEmpty })
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(studied(study.container).count == 1)
+    #expect(studied(study.container).first?.examples?.count == 1)
+}
+
+@Test @MainActor func cadaAcepcionSeGuardaPorSuCuenta() async throws {
+    let study = makeStudy()
+    let issue = LookupCard(kind: .word, unit: "issue", lemma: "issue", meanings: ["problema", "tema"])
+    let state = makeState(FakeSelectionExplainer([.success(issue)]), study: study.store)
+    defer { state.hidePanel() }
+    state.lookUp("issue", context: nil, appName: nil)
+    #expect(await eventually { readyLookup(state.visibleCards.first) != nil })
+    let card = try #require(state.visibleCards.first)
+    state.save(card, meaningIndex: 1)
+    #expect(state.saveState(for: card, meaningIndex: 1) == .saved)
+    #expect(state.saveState(for: card, meaningIndex: 0) == .notSaved)
+    #expect(await eventually { studied(study.container).map(\.meaning) == ["tema"] })
+}
+
+/// La borró en Estudio con la tarjeta aún abierta: guardar la vuelve a crear.
+@Test @MainActor func siLaGuardadaYaNoEstaSeGuardaDeNuevo() async throws {
+    let study = makeStudy()
+    let id = try await study.store.save(wentCard, query: LookupQuery(selection: "went"), meaningIndex: nil)
+    let state = makeState(FakeSelectionExplainer([.success(went(savedSense: 0))]), study: study.store)
+    defer { state.hidePanel() }
+    state.lookUp("went", context: "They went away.", appName: nil)
+    #expect(await eventually { readyLookup(state.visibleCards.first) != nil })
+    await study.store.delete(id)
+    state.save(try #require(state.visibleCards.first), meaningIndex: nil)
+    #expect(await eventually { studied(study.container).map(\.meaning) == ["marcharse"] })
+}
+
+/// Al consultar una oración pueden ir como parecidas las palabras que contiene.
+@Test @MainActor func unaPalabraGuardadaNoHaceGuardadaASuOracion() async throws {
+    let study = makeStudy()
+    _ = try await study.store.save(wentCard, query: LookupQuery(selection: "went"), meaningIndex: nil)
+    let sentence = LookupCard(kind: .sentence, unit: "They went away.", sentenceTranslation: "Se fueron.",
+                              savedSense: 0)
+    let state = makeState(FakeSelectionExplainer([.success(sentence)]), study: study.store)
+    defer { state.hidePanel() }
+    state.lookUp("They went away.", context: nil, appName: nil)
+    #expect(await eventually { readyLookup(state.visibleCards.first) != nil })
+    let card = try #require(state.visibleCards.first)
+    #expect(state.saveState(for: card, meaningIndex: nil) == .notSaved)
+    state.save(card, meaningIndex: nil)
+    #expect(await eventually { studied(study.container).count == 2 })
 }
