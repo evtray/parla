@@ -606,6 +606,7 @@ final class AppState {
     @ObservationIgnored private let makeSelectionExplainer: ((String) -> any SelectionExplainer)?
     /// Una lectura a la vez: dos ⌘C cruzados dejarían el portapapeles cambiado.
     private var isReadingSelection = false
+    @ObservationIgnored private var lookupSpeaker: Speaker?
     /// Por qué la última consulta no llegó a ser una tarjeta.
     private(set) var lookupNotice: LookupNotice?
 
@@ -653,6 +654,30 @@ final class AppState {
                 selection: selection, context: context, appName: appName))
             present(presentation)
             sendLookup(presentation, apiKey: apiKey)
+        }
+    }
+
+    /// Una palabra o un trozo pulsado en la tarjeta de una oración, que pasa a
+    /// ser su contexto.
+    func lookUp(_ text: String, inside presentation: CardPresentation) {
+        lookUp(text, context: presentation.lookup?.selection, appName: presentation.lookup?.appName)
+    }
+
+    /// 🔊 de una consulta: la lee con la voz de inglés elegida, sin abrir
+    /// «Escuchar». El modo Voz no la oye.
+    func say(_ text: String) {
+        lookupSpeaker?.stop()
+        let speaker = Speaker(language: "en", voiceID: voiceIDs["en"])
+        lookupSpeaker = speaker
+        microphoneGate.set(closed: true, by: .lookup)
+        speaker.onSilence = { [microphoneGate] in microphoneGate.set(closed: false, by: .lookup) }
+        speaker.say(text)
+        // Si el sintetizador nunca avisa del final, el micrófono no se queda
+        // cerrado para siempre.
+        Task { [weak self, weak speaker] in
+            try? await Task.sleep(for: .seconds(5 + Double(text.count) * 0.15))
+            guard let self, let speaker, self.lookupSpeaker === speaker else { return }
+            speaker.stop()
         }
     }
 

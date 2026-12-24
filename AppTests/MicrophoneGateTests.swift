@@ -17,3 +17,15 @@ import Testing
     #expect(buffer.frameLength == 1024)
     #expect((0..<1024).allSatisfy { buffer.floatChannelData![0][$0] == 0 })
 }
+
+/// La ventana «Escuchar» y el 🔊 de una consulta la cierran por su cuenta: que
+/// termine una no puede abrirla mientras suena la otra.
+@Test func laPuertaSigueCerradaMientrasSueneAlguno() {
+    let gate = MicrophoneGate()
+    gate.set(closed: true, by: .listeningWindow)
+    gate.set(closed: true, by: .lookup)
+    gate.set(closed: false, by: .listeningWindow)
+    #expect(gate.isClosed)
+    gate.set(closed: false, by: .lookup)
+    #expect(!gate.isClosed)
+}

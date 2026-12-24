@@ -59,6 +59,9 @@ final class Speaker {
             }
     }
 
+    /// Se avisa cuando ya no queda nada que sonar: terminó, se calló o falló.
+    var onSilence: (@MainActor () -> Void)?
+
     private let synthesizer = AVSpeechSynthesizer()
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
@@ -107,6 +110,7 @@ final class Speaker {
         engine.stop()
         pendingBuffers = 0
         synthesisDone = false
+        onSilence?()
     }
 
     private func speak(_ text: String) {
@@ -148,6 +152,7 @@ final class Speaker {
                 try engine.start()
             } catch {
                 Log.audio.error("no se pudo reproducir la voz: \(error.localizedDescription)")
+                onSilence?()
                 return
             }
         }
@@ -167,6 +172,6 @@ final class Speaker {
     private func finishIfDone() {
         guard synthesisDone, pendingBuffers == 0 else { return }
         synthesisDone = false
-        if let next = queue.finished() { speak(next) }
+        if let next = queue.finished() { speak(next) } else { onSilence?() }
     }
 }

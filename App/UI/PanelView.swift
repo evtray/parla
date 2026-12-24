@@ -92,7 +92,13 @@ struct PanelView: View {
                                         onHear: { state.hear($0) },
                                         onDismiss: { state.dismissCard(card) })
                     } else if card.lookup != nil {
-                        Text(card.foldedPreview)
+                        LookupCardView(presentation: card,
+                                       saveState: { _ in .notSaved },
+                                       onSave: { _ in },
+                                       onLookUp: { state.lookUp($0, inside: card) },
+                                       onHear: { state.say($0) },
+                                       onRetry: { state.retry(card) },
+                                       onDismiss: { state.dismissCard(card) })
                     } else {
                         CardView(presentation: card) { state.retry(card) }
                     }

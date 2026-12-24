@@ -17,75 +17,20 @@ struct CaptureCardView: View {
     @AppStorage(Preferences.captureLayoutKey) private var layout: CaptureLayout = .blocks
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            if presentation.isExpanded {
-                content
-                    .transition(.opacity)
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, presentation.isExpanded ? 12 : 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .box(radius: ThemeRadius.tarjeta)
-    }
-
-    // MARK: - Cabecera
-
-    /// La franja de la izquierda pliega y despliega; los controles van aparte,
-    /// fuera del gesto: el selector es un control de AppKit y un toque suyo no
-    /// debe plegar la tarjeta.
-    private var header: some View {
-        HStack(spacing: 8) {
-            foldArea
-            if presentation.isExpanded, let card = readyCard {
+        FoldingCard(presentation: presentation, title: title,
+                    dismissHelp: "Quitar del panel (sigue en el historial)", onDismiss: onDismiss) {
+            if let card = readyCard {
                 layoutPicker
                 IconButton("speaker.wave.2", help: "Escuchar el inglés", size: 24) {
                     onHear(card)
                 }
             }
-            IconButton("xmark", help: "Quitar del panel (sigue en el historial)", size: 24,
-                       action: onDismiss)
+        } content: {
+            content
         }
     }
 
-    private var foldArea: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "chevron.right")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(Color.theme(.texto3))
-                .rotationEffect(.degrees(presentation.isExpanded ? 90 : 0))
-                .frame(width: 10)
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.theme(.texto2))
-                .fixedSize()
-            if presentation.isExpanded {
-                // Con el selector, un título largo y la hora no caben a 320 pt:
-                // la hora es lo que sobra.
-                ViewThatFits(in: .horizontal) {
-                    time
-                    Color.clear.frame(width: 0, height: 0)
-                }
-                Spacer(minLength: 0)
-            } else {
-                Text(presentation.foldedPreview)
-                    .font(.caption)
-                    .foregroundStyle(Color.theme(.texto))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                time
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            withAnimation(.easeOut(duration: 0.18)) { presentation.isExpanded.toggle() }
-        }
-        .help(presentation.isExpanded ? "Plegar" : "Abrir")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(presentation.isExpanded ? "Pliega la tarjeta" : "Abre la tarjeta")
-    }
+    // MARK: - Cabecera
 
     /// Bloques | Intercalado, con iconos: con texto no cabe a 320 pt.
     private var layoutPicker: some View {
@@ -110,13 +55,6 @@ struct CaptureCardView: View {
         case .readyCapture(let card): card.kind.label
         case .failed, .ready, .readyLookup: "📷 Captura"
         }
-    }
-
-    private var time: some View {
-        Text(presentation.date.formatted(date: .omitted, time: .shortened))
-            .font(.figure(.caption))
-            .foregroundStyle(Color.theme(.texto3))
-            .fixedSize()
     }
 
     /// La tarjeta que se puede escuchar: lista y con texto.
