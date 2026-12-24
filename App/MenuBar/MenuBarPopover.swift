@@ -32,11 +32,24 @@ struct MenuBarPopover: View {
                     ModeTile(model: tile(.subtitles)) { toggle(.subtitles) }
                     ModeTile(model: tile(.live)) { live() }
                 }
+                GridRow {
+                    let libreta = LibretaTileModel(
+                        isOpen: state.libreta.isOpen,
+                        shortcut: KeyboardShortcuts.getShortcut(for: .toggleLibreta)?.description)
+                    TileButton(title: libreta.title, symbol: libreta.symbol, caption: libreta.caption,
+                               isActive: libreta.isOpen) {
+                        dismiss()
+                        state.libreta.toggle()
+                    }
+                    .gridCellColumns(2)
+                }
             }
 
             Button("Elegir otro recuadro…") { chooseLiveRegion() }
-                .buttonStyle(.link)
+                .buttonStyle(.plain)
                 .font(.caption)
+                .underline()
+                .foregroundStyle(Color.theme(.texto2))
                 .frame(maxWidth: .infinity, alignment: .trailing)
 
             if !notices.visible.isEmpty {
@@ -53,12 +66,14 @@ struct MenuBarPopover: View {
                         Button(notices.hiddenCount == 1 ? "y 1 más" : "y \(notices.hiddenCount) más") {
                             open(nil)
                         }
-                        .buttonStyle(.link)
+                        .buttonStyle(.plain)
                         .font(.caption)
+                        .underline()
+                        .foregroundStyle(Color.theme(.texto2))
                     }
                 }
                 .padding(10)
-                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                .box()
             }
 
             if state.mode == .batch, !state.pending.isEmpty {
@@ -67,25 +82,24 @@ struct MenuBarPopover: View {
                        : "Traducir \(state.pending.count) frases") {
                     state.sendBatch()
                 }
+                .buttonStyle(.primary)
                 .disabled(state.isSendingBatch)
                 .frame(maxWidth: .infinity)
             }
 
             if let card = last.first {
                 Divider()
-                LastPhraseView(card: card) { open(.history) }
+                LastPhraseView(card: card) { show(card) }
             }
 
             Divider()
             HStack {
                 Button("Abrir Estudio") { open(nil) }
+                    .buttonStyle(.outline)
                 Spacer()
-                Button { open(.settings) } label: { Image(systemName: "gearshape") }
-                    .help("Ajustes")
-                Button { NSApplication.shared.terminate(nil) } label: { Image(systemName: "power") }
-                    .help("Salir de Parla")
+                IconButton("gearshape", help: "Ajustes", size: 28) { open(.settings) }
+                IconButton("power", help: "Salir de Parla", size: 28) { NSApplication.shared.terminate(nil) }
             }
-            .buttonStyle(.borderless)
         }
         .padding(12)
         .frame(width: 300)
@@ -149,5 +163,10 @@ struct MenuBarPopover: View {
     private func open(_ section: StudioSection?) {
         dismiss()
         state.windows.showStudio(section)
+    }
+
+    private func show(_ card: StoredCard) {
+        dismiss()
+        state.windows.showStudio(card: card.id)
     }
 }

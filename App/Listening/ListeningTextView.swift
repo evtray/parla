@@ -71,11 +71,7 @@ final class ListeningNSTextView: NSTextView {
     private var pendingClick: Task<Void, Never>?
     private var highlighted: NSRange?
 
-    /// Serif de 18 pt: `Theme.english` en AppKit.
-    private static let font: NSFont = {
-        let base = NSFont.systemFont(ofSize: 18)
-        return base.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: 18) } ?? base
-    }()
+    private static let font = NSFont.systemFont(ofSize: 18)
 
     private static var highlightColor: NSColor {
         (NSColor(named: "AccentColor") ?? .controlAccentColor).withAlphaComponent(0.35)

@@ -1,3 +1,4 @@
+import ParlaCore
 import SwiftUI
 
 struct PanelView: View {
@@ -30,7 +31,7 @@ struct PanelView: View {
                 if !state.partialText.isEmpty {
                     Text(state.partialText)
                         .font(.callout)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Color.theme(.texto3))
                         .lineLimit(2)
                 }
 
@@ -41,21 +42,21 @@ struct PanelView: View {
                 }
 
                 if let error = state.captureError {
-                    Text(error).font(.callout).foregroundStyle(.red)
+                    Banner(tone: .danger) { Text(error) }
                 }
 
                 if let probe = state.selectionProbe {
                     HStack(alignment: .top, spacing: 8) {
                         Text(probe)
                             .font(.callout)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.theme(.texto2))
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         if state.selectionNeedsPermission {
                             Button("Abrir Ajustes") { state.openAccessibilitySettings() }
                                 .controlSize(.small)
                         }
-                        HeaderButton(systemImage: "xmark", help: "Quitar") {
+                        IconButton("xmark", help: "Quitar", size: 24) {
                             state.selectionProbe = nil
                         }
                     }
@@ -64,12 +65,12 @@ struct PanelView: View {
                 if let warning = state.silentInputWarning {
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.theme(.texto2))
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let error = state.setupError {
-                    Text(error).font(.callout).foregroundStyle(.red)
+                    Banner(tone: .danger) { Text(error) }
                 }
 
                 if showsQueue {

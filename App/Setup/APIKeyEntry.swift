@@ -8,7 +8,9 @@ import ParlaCore
 @Observable
 final class APIKeyEntry {
     var text = ""
-    private(set) var message: String?
+    /// Lo que respondió la última comprobación; `nil` si no hay nada que decir.
+    private(set) var outcome: KeyCheck?
+    var message: String? { outcome?.message }
     private(set) var isChecking = false
 
     @ObservationIgnored private let validator: APIKeyValidator
@@ -26,13 +28,13 @@ final class APIKeyEntry {
     func submit() async -> KeyCheck? {
         let key = APIKeyValidator.normalize(text)
         guard !key.isEmpty else {
-            message = nil
+            outcome = nil
             return nil
         }
         isChecking = true
         let check = await validator.check(key)
         isChecking = false
-        message = check.message
+        outcome = check
         if check.shouldSave {
             save(key)
             text = ""
@@ -49,4 +51,8 @@ extension KeyCheck {
         case .invalid: "Esa clave no funciona. Revisa que esté completa."
         }
     }
+
+    /// El color de su mensaje, como en la bienvenida: lo que salió mal (rechazada o sin comprobar) en `peligro`;
+    /// guardada, en `texto2`.
+    var messageTone: ThemeToken { self == .valid ? .texto2 : .peligro }
 }

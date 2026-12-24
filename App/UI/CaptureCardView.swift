@@ -27,7 +27,7 @@ struct CaptureCardView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, presentation.isExpanded ? 12 : 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .panelCard()
+        .box(radius: ThemeRadius.tarjeta)
     }
 
     // MARK: - Cabecera
@@ -40,12 +40,12 @@ struct CaptureCardView: View {
             foldArea
             if presentation.isExpanded, let card = readyCard {
                 layoutPicker
-                HeaderButton(systemImage: "speaker.wave.2", help: "Escuchar el inglés") {
+                IconButton("speaker.wave.2", help: "Escuchar el inglés", size: 24) {
                     onHear(card)
                 }
             }
-            HeaderButton(systemImage: "xmark", help: "Quitar del panel (sigue en el historial)",
-                         action: onDismiss)
+            IconButton("xmark", help: "Quitar del panel (sigue en el historial)", size: 24,
+                       action: onDismiss)
         }
     }
 
@@ -53,12 +53,12 @@ struct CaptureCardView: View {
         HStack(spacing: 8) {
             Image(systemName: "chevron.right")
                 .font(.caption2.weight(.bold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.theme(.texto3))
                 .rotationEffect(.degrees(presentation.isExpanded ? 90 : 0))
                 .frame(width: 10)
             Text(title)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.texto2))
                 .fixedSize()
             if presentation.isExpanded {
                 // Con el selector, un título largo y la hora no caben a 320 pt:
@@ -71,6 +71,7 @@ struct CaptureCardView: View {
             } else {
                 Text(presentation.foldedPreview)
                     .font(.caption)
+                    .foregroundStyle(Color.theme(.texto))
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -113,9 +114,8 @@ struct CaptureCardView: View {
 
     private var time: some View {
         Text(presentation.date.formatted(date: .omitted, time: .shortened))
-            .font(.caption)
-            .foregroundStyle(.tertiary)
-            .monospacedDigit()
+            .font(.figure(.caption))
+            .foregroundStyle(Color.theme(.texto3))
             .fixedSize()
     }
 
@@ -135,7 +135,7 @@ struct CaptureCardView: View {
         case .readyCapture(let card) where card.kind == .skip:
             Text("No encontré texto en la captura.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.texto2))
         case .readyCapture(let card):
             ready(card)
         case .failed(let error):
@@ -156,19 +156,14 @@ struct CaptureCardView: View {
                                 sourceIsEnglish: side.sourceIsEnglish,
                                 resultIsEnglish: side.resultIsEnglish)
             } else {
-                if layout == .interlinear {
-                    Text("Esta captura no se puede intercalar: el original y la traducción no tienen la misma forma.")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                blocks(card, side: side)
+                if layout == .interlinear { InterlinearUnavailableNote() }
+                CaptureBlocksView(source: card.source, result: card.result, kind: card.kind, side: side)
             }
 
             if card.kind == .correct && card.why.isEmpty {
                 Label("Nada que corregir", systemImage: "checkmark.circle.fill")
                     .font(.callout)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Color.theme(.bien))
             } else if !card.why.isEmpty {
                 why(card.why)
             }
@@ -188,53 +183,6 @@ struct CaptureCardView: View {
         }
     }
 
-    /// El original entero y, debajo, el resultado entero.
-    @ViewBuilder
-    private func blocks(_ card: CaptureCard, side: EnglishSide) -> some View {
-        section("Original") {
-            MarkdownBlocks(blocks: CardMarkdown.parse(card.source),
-                           font: side.sourceIsEnglish ? Theme.english(.callout) : .callout)
-                .foregroundStyle(.primary.opacity(0.75))
-        }
-
-        section(card.kind.resultTitle) {
-            result(card.result, isEnglish: side.resultIsEnglish)
-                .padding(.leading, 12)
-                .overlay(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 1)
-                        .fill(Theme.accent)
-                        .frame(width: 2)
-                }
-        }
-    }
-
-    private func section<Body: View>(_ label: String,
-                                     @ViewBuilder body: () -> Body) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(label.uppercased())
-                .font(.caption2.weight(.semibold))
-                .tracking(0.6)
-                .foregroundStyle(.tertiary)
-            body()
-        }
-    }
-
-    /// Una frase o un párrafo, grande como hasta ahora; con estructura, en
-    /// tamaño de lectura.
-    @ViewBuilder
-    private func result(_ text: String, isEnglish: Bool) -> some View {
-        let blocks = CardMarkdown.parse(text)
-        if CardMarkdown.isPlain(blocks) {
-            Text(MarkdownBlocks.attributed(text))
-                .font(isEnglish ? Theme.english(.title3).weight(.semibold)
-                                : .title3.weight(.semibold))
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-        } else {
-            MarkdownBlocks(blocks: blocks, font: isEnglish ? Theme.english(.body) : .body)
-        }
-    }
-
     /// Plegado por defecto: abierta, la tarjeta ya enseña los dos textos
     /// completos, y el porqué es lo que más la alarga.
     private func why(_ lines: [String]) -> some View {
@@ -248,10 +196,12 @@ struct CaptureCardView: View {
                         .rotationEffect(.degrees(whyExpanded ? 90 : 0))
                         .frame(width: 10)
                     Text("Por qué se dice así")
-                    Text("\(lines.count)").foregroundStyle(.tertiary)
+                    Text("\(lines.count)")
+                        .font(.figure(.caption, weight: .semibold))
+                        .foregroundStyle(Color.theme(.texto3))
                 }
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.texto2))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -267,36 +217,10 @@ struct CaptureCardView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(error == .refused ? "No se pudo leer esta captura." : error.readableMessage)
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.texto2))
             if error.allowsRetry {
-                Button("Reintentar", action: onRetry).controlSize(.small)
+                Button("Reintentar", action: onRetry).buttonStyle(.outline)
             }
         }
-    }
-}
-
-/// Un botón de icono de la cabecera de la tarjeta, más discreto que los del
-/// panel: hay uno por tarjeta.
-struct HeaderButton: View {
-    let systemImage: String
-    let help: String
-    let action: () -> Void
-
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 10.5, weight: .semibold))
-                .frame(width: 20, height: 20)
-                .background(Color.primary.opacity(hovering ? 0.1 : 0),
-                            in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
-        .onHover { hovering = $0 }
-        .help(help)
-        .accessibilityLabel(help)
     }
 }

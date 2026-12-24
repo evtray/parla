@@ -1,63 +1,45 @@
 import AppKit
+import ParlaCore
 import SwiftUI
 
-/// La identidad de Parla en un solo sitio: el acento, el texto que va encima y
-/// la letra del inglés. El panel y las tarjetas la reutilizarán cuando se
-/// rediseñen.
-enum Theme {
+// Las fichas del tema de la suite, dinámicas: siguen la apariencia de la
+// ventana. Los valores viven en `ThemeToken` (ParlaCore) y un test los compara
+// con `tema.json`.
 
-    /// Un color sRGB, para poder calcular contrastes en los tests.
-    struct RGB: Equatable, Sendable {
-        let red: Double
-        let green: Double
-        let blue: Double
-
-        init(hex: UInt32) {
-            red = Double((hex >> 16) & 0xFF) / 255
-            green = Double((hex >> 8) & 0xFF) / 255
-            blue = Double(hex & 0xFF) / 255
+extension NSColor {
+    /// La ficha del tema, oscura o clara según la apariencia donde se dibuje.
+    static func theme(_ token: ThemeToken) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let mode: ColorMode = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
+            return NSColor(hex: token.hex(mode))
         }
-
-        /// Luminancia relativa, como la define WCAG.
-        var luminance: Double {
-            func linear(_ channel: Double) -> Double {
-                channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
-            }
-            return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
-        }
-
-        var nsColor: NSColor { NSColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
     }
 
-    enum Palette {
-        /// Igual que `AccentColor` en el catálogo; un test lo vigila.
-        static let accentLight = RGB(hex: 0xB84A26)
-        static let accentDark = RGB(hex: 0xF0997B)
-        static let onAccentLight = RGB(hex: 0xFFFFFF)
-        static let onAccentDark = RGB(hex: 0x4A1B0C)
-        /// Más vivo que el acento: el icono no lleva texto pequeño encima.
-        static let iconBackground = RGB(hex: 0xD85A30)
-        static let white = RGB(hex: 0xFFFFFF)
+    convenience init(hex: UInt32) {
+        self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+                  green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255,
+                  alpha: 1)
+    }
+}
+
+extension Color {
+    static func theme(_ token: ThemeToken) -> Color {
+        Color(nsColor: .theme(token))
     }
 
-    /// El acento del catálogo, el mismo que tiñe los controles.
-    static let accent = Color.accentColor
+    /// Un color sRGB fijo, para `BrandFigure`.
+    init(hex: UInt32) {
+        self.init(nsColor: NSColor(hex: hex))
+    }
+}
 
-    /// Texto e iconos sobre un relleno de acento.
-    static let onAccent = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? Palette.onAccentDark.nsColor
-            : Palette.onAccentLight.nsColor
-    })
-
-    /// El inglés, que es lo que se estudia, va en serif.
-    static func english(_ style: Font.TextStyle) -> Font {
-        .system(style, design: .serif)
+extension Font {
+    /// SF Mono relativa a un estilo del sistema: números con unidad.
+    static func figure(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
+        .system(style, design: .monospaced, weight: weight)
     }
 
-    static func contrastRatio(_ first: RGB, _ second: RGB) -> Double {
-        let lighter = max(first.luminance, second.luminance)
-        let darker = min(first.luminance, second.luminance)
-        return (lighter + 0.05) / (darker + 0.05)
-    }
+    /// Etiquetas de sección e insignias.
+    static var label: Font { .system(.caption2, design: .monospaced, weight: .medium) }
 }

@@ -12,25 +12,26 @@ struct SetupIssueRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
+            // Un pendiente es un aviso, no un error: su ícono en `texto2` (spec §8.3). `SetupIssue` no trae gravedad.
             Image(systemName: issue.item.symbol)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Color.theme(.texto2))
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 4) {
                 Text(issue.item.title)
                     .font(.callout.weight(.medium))
+                    .foregroundStyle(Color.theme(.texto))
                 Text(issue.reason)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.theme(.texto2))
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     if let title = issue.fix.buttonTitle {
-                        Button(title, action: act)
+                        Button(title, action: act).buttonStyle(.outline)
                     }
                     if issue.fix == .openScreenRecordingSettingsOrRelaunch {
-                        Button("Reabrir Parla") { setup.relaunch() }
+                        Button("Reabrir Parla") { setup.relaunch() }.buttonStyle(.outline)
                     }
                 }
-                .controlSize(.small)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

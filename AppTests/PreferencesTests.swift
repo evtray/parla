@@ -184,3 +184,22 @@ private func withScratchDefaults(_ body: (UserDefaults) throws -> Void) rethrows
         #expect(Preferences(defaults: defaults).captureLayout == .blocks)
     }
 }
+
+@Test func libretaInformalEmpiezaConLaSemillaYSeGuarda() {
+    withScratchDefaults { defaults in
+        #expect(Preferences(defaults: defaults).libretaInformal == InformalSeed.words)
+        Preferences(defaults: defaults).libretaInformal = ["vos"]
+        #expect(Preferences(defaults: defaults).libretaInformal == ["vos"])
+    }
+}
+
+/// La libreta tiene su modelo: Haiku no encuentra ni «amgos».
+@Test func elModeloDeLaLibretaEsOpusPorDefectoYVaAparte() {
+    withScratchDefaults { defaults in
+        Preferences(defaults: defaults).model = .haiku55
+        #expect(Preferences(defaults: defaults).libretaModel == .opus55)
+        Preferences(defaults: defaults).libretaModel = .sonnet55
+        #expect(Preferences(defaults: defaults).libretaModel == .sonnet55)
+        #expect(Preferences(defaults: defaults).model == .haiku55)
+    }
+}

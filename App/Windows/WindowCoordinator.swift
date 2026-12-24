@@ -41,6 +41,16 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
 
     func showStudio(_ section: StudioSection? = nil) {
         router.open(section)
+        bringStudioToFront()
+    }
+
+    /// Estudio con una frase del historial a la vista y elegida.
+    func showStudio(card id: UUID) {
+        router.show(card: id)
+        bringStudioToFront()
+    }
+
+    private func bringStudioToFront() {
         let window = studio ?? makeStudioWindow()
         studio = window
         bringToFront(window)
@@ -97,15 +107,19 @@ final class WindowCoordinator: NSObject, NSWindowDelegate {
     }
 
     private func makeStudioWindow() -> NSWindow {
-        let controller = NSHostingController(rootView: studioContent(router))
-        // La barra de herramientas de SwiftUI pasa a la ventana. El título no se
-        // puentea: con `.title` la ventana se quedaba en «Untitled».
-        controller.sceneBridgingOptions = [.toolbars]
-        let window = NSWindow(contentViewController: controller)
+        let window = NSWindow(contentViewController: NSHostingController(rootView: studioContent(router)))
+        // El título no se ve, pero nombra la ventana en Mission Control y en el menú Ventana.
         window.title = "Estudio"
+        // Sin barra de título a la vista: la barra de la marca de `StudioView` sube debajo, junto a los semáforos.
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.styleMask.insert(.fullSizeContentView)
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 860, height: 600))
+        window.minSize = NSSize(width: 760, height: 520)
+        window.setContentSize(NSSize(width: 1100, height: 680))
         window.center()
+        // Después de centrarla: si hay un marco guardado, gana.
+        window.setFrameAutosaveName("Estudio")
         return window
     }
 

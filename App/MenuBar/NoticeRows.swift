@@ -9,14 +9,15 @@ struct RuntimeNoticeRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.theme(.peligro))
                 .frame(width: 18)
             Text(notice.text)
                 .font(.callout)
+                .foregroundStyle(Color.theme(.texto))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button("Descartar", action: onDismiss)
-                .controlSize(.small)
+                .buttonStyle(.outline)
         }
     }
 }

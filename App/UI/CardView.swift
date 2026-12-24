@@ -7,9 +7,10 @@ struct CardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // Lo dicho en español, en el gris más tenue: lo que se estudia es el inglés.
             Text("«\(presentation.utterance?.text ?? "")»")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.texto3))
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             switch presentation.state {
@@ -21,13 +22,14 @@ struct CardView: View {
             }
         }
         .padding(14)
-        .panelCard()
+        .box(radius: ThemeRadius.tarjeta)
     }
 
     private func ready(_ card: Card) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(card.english)
                 .font(.title3.weight(.semibold))
+                .foregroundStyle(Color.theme(.texto))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -40,9 +42,9 @@ struct CardView: View {
 
     private func failed(_ error: ExplainerError) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(error.readableMessage).font(.callout).foregroundStyle(.secondary)
+            Text(error.readableMessage).font(.callout).foregroundStyle(Color.theme(.texto2))
             if error.allowsRetry {
-                Button("Reintentar", action: onRetry).controlSize(.small)
+                Button("Reintentar", action: onRetry).buttonStyle(.outline)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

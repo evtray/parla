@@ -25,6 +25,8 @@ struct LiveSetupFlow: View {
         }
         .padding(20)
         .frame(width: 460, height: 420, alignment: .topLeading)
+        // El fondo sólido del panel (spec §8.5): sin él, el recuadro quedaba sobre el gris de la ventana del sistema.
+        .background(Color.theme(.fondo))
         .onChange(of: flow.nextStep) { _, step in
             if step == nil, let setup = flow.setup { controller.start(setup) }
         }
@@ -36,14 +38,16 @@ struct LiveSetupFlow: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("¿De dónde leo?").font(.title3.weight(.semibold))
             Text("Elige la ventana del juego o del material. Parla la sigue aunque la muevas.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(Color.theme(.texto2))
             List {
                 ForEach(windows, id: \.windowID) { window in
                     Button { flow.choose(window: window) } label: {
                         VStack(alignment: .leading) {
                             Text(LiveReadingController.appName(for: window.bundleID))
                             if !window.title.isEmpty {
-                                Text(window.title).font(.caption).foregroundStyle(.secondary)
+                                Text(window.title)
+                                    .font(.caption)
+                                    .foregroundStyle(Color.theme(.texto2))
                             }
                         }
                     }
@@ -54,6 +58,9 @@ struct LiveSetupFlow: View {
                 }
                 .buttonStyle(.plain)
             }
+            // Sin el gris de la lista del sistema: las filas van sobre el fondo del panel.
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
         }
     }
 
@@ -62,11 +69,12 @@ struct LiveSetupFlow: View {
             Text("Marca el recuadro").font(.title3.weight(.semibold))
             Text("Arrastra sobre la zona donde aparece el texto, por ejemplo el cuadro de "
                  + "diálogo. Parla solo lee lo que quede dentro.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(Color.theme(.texto2))
                 .fixedSize(horizontal: false, vertical: true)
             if failedPick {
-                Text("No quedó marcado ningún recuadro dentro de la ventana. Prueba otra vez.")
-                    .font(.callout).foregroundStyle(.red)
+                Banner(tone: .danger) {
+                    Text("No quedó marcado ningún recuadro dentro de la ventana. Prueba otra vez.")
+                }
             }
             Button("Marcar el recuadro") { pick() }
                 .keyboardShortcut(.defaultAction)
@@ -78,7 +86,7 @@ struct LiveSetupFlow: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("¿En qué cuaderno?").font(.title3.weight(.semibold))
             Text("El cuaderno le da contexto a la traducción y guarda las líneas que valen la pena.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(Color.theme(.texto2))
             List {
                 ForEach(notebooks) { notebook in
                     Button(notebook.name) { flow.chooseNotebook(notebook.id) }
@@ -86,20 +94,25 @@ struct LiveSetupFlow: View {
                 }
                 Button("Sin cuaderno") { flow.chooseNotebook(nil) }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.theme(.texto2))
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .frame(height: 140)
-            GroupBox("Nuevo cuaderno") {
-                VStack(alignment: .leading) {
-                    TextField("Nombre", text: $newName)
-                    TextField("De qué trata", text: $newAbout,
-                              prompt: Text("Ej.: RPG de fantasía; Maren es la capitana…"),
-                              axis: .vertical)
-                        .lineLimit(2...3)
-                    Button("Crear y empezar") { create() }
-                        .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+            // Un recuadro del tema en lugar del `GroupBox` gris del sistema.
+            VStack(alignment: .leading) {
+                SectionLabel("Nuevo cuaderno")
+                TextField("Nombre", text: $newName)
+                TextField("De qué trata", text: $newAbout,
+                          prompt: Text("Ej.: RPG de fantasía; Maren es la capitana…"),
+                          axis: .vertical)
+                    .lineLimit(2...3)
+                Button("Crear y empezar") { create() }
+                    .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .box()
         }
     }
 

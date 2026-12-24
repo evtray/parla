@@ -30,6 +30,7 @@ struct InterlinearView: View {
                 Text(ordered ? "\(number ?? 1)." : "•")
                     .font(sourceFont)
                     .monospacedDigit()
+                    .foregroundStyle(Color.theme(.texto2))
                 pairList(pairs, bold: false)
             }
             .padding(.leading, CGFloat(depth) * 14)
@@ -46,16 +47,16 @@ struct InterlinearView: View {
         }
     }
 
-    /// El original arriba, en primer plano; la traducción debajo, en el color
-    /// de acento, que en Bloques marca el resultado.
+    /// El original arriba, en gris; la traducción debajo, en el color del
+    /// texto y con más peso: es lo que en Bloques marca la barra.
     private func pairView(_ pair: InterlinearPair, bold: Bool, fixedWidth: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(MarkdownBlocks.attributed(pair.source))
                 .font(bold ? sourceFont.bold() : sourceFont)
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.theme(.texto2))
             Text(MarkdownBlocks.attributed(pair.result))
-                .font(bold ? resultFont.bold() : resultFont)
-                .foregroundStyle(Theme.accent)
+                .font(bold ? resultFont.bold() : resultFont.weight(.medium))
+                .foregroundStyle(Color.theme(.texto))
         }
         .fixedSize(horizontal: fixedWidth, vertical: true)
     }
@@ -81,6 +82,16 @@ struct InterlinearView: View {
         }
     }
 
-    private var sourceFont: Font { sourceIsEnglish ? Theme.english(.body) : .body }
-    private var resultFont: Font { resultIsEnglish ? Theme.english(.callout) : .callout }
+    private var sourceFont: Font { sourceIsEnglish ? .system(.body) : .body }
+    private var resultFont: Font { resultIsEnglish ? .system(.callout) : .callout }
+}
+
+/// Se eligió «Intercalado» y la captura no se deja: va encima de los bloques, en el panel y en el historial.
+struct InterlinearUnavailableNote: View {
+    var body: some View {
+        Text("Esta captura no se puede intercalar: el original y la traducción no tienen la misma forma.")
+            .font(.caption)
+            .foregroundStyle(Color.theme(.texto3))
+            .fixedSize(horizontal: false, vertical: true)
+    }
 }

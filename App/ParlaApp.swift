@@ -27,6 +27,9 @@ struct ParlaApp: App {
         KeyboardShortcuts.onKeyUp(for: .lookUpSelection) {
             Task { @MainActor in state.lookUpSelection() }
         }
+        KeyboardShortcuts.onKeyUp(for: .toggleLibreta) {
+            Task { @MainActor in state.libreta.toggle() }
+        }
 
         // El primer momento en que se puede enseñar una ventana.
         _ = NotificationCenter.default.addObserver(

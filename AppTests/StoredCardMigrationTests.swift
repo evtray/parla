@@ -100,3 +100,33 @@ enum LegacySchema: VersionedSchema {
     try context.save()
     #expect(try context.fetch(FetchDescriptor<Notebook>()).count == 1)
 }
+
+@Test func unaBaseSinLibretaAbreConLosModelosNuevos() throws {
+    let url = FileManager.default.temporaryDirectory
+        .appending(path: "parla-libreta-\(UUID().uuidString).store")
+    defer {
+        for suffix in ["", "-shm", "-wal"] {
+            try? FileManager.default.removeItem(atPath: url.path + suffix)
+        }
+    }
+
+    do {
+        let before = try ModelContainer(for: StoredCard.self, Notebook.self, NotebookLine.self,
+                                        StoredExpression.self, configurations: ModelConfiguration(url: url))
+        let context = ModelContext(before)
+        context.insert(StoredCard(
+            utterance: Utterance(text: "hola", startedAt: Date(timeIntervalSince1970: 3)),
+            card: Card(english: "hello", why: [], vocab: [], skip: false)))
+        context.insert(Notebook(name: "AFK Journey", about: ""))
+        try context.save()
+    }
+
+    let current = try Persistence.makeContainer(ModelConfiguration(url: url))
+    let context = ModelContext(current)
+    #expect(try context.fetch(FetchDescriptor<StoredCard>()).first?.source == "hola")
+    #expect(try context.fetch(FetchDescriptor<Notebook>()).count == 1)
+    context.insert(NoteRecord(id: UUID(), createdAt: .now, updatedAt: .now, text: "hola", words: 1,
+                              reviews: 0, copied: false))
+    try context.save()
+    #expect(try context.fetch(FetchDescriptor<NoteRecord>()).count == 1)
+}

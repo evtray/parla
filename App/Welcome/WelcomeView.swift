@@ -43,9 +43,9 @@ struct WelcomeView: View {
 
     private var hello: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Bienvenida a Parla").font(.title.weight(.semibold))
+            Text("Bienvenida a Parla").font(.title.weight(.semibold)).foregroundStyle(Color.theme(.texto))
             Text("Tres formas de practicar inglés sin dejar lo que estás haciendo:")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.texto2))
             ModeLine(symbol: "mic", title: "Voz",
                      text: "Dices una frase en español y te la da en inglés, con el porqué.")
             ModeLine(symbol: "crop", title: "Captura",
@@ -57,35 +57,37 @@ struct WelcomeView: View {
 
     private var key: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Tu clave de Anthropic").font(.title2.weight(.semibold))
+            Text("Tu clave de Anthropic").font(.title2.weight(.semibold)).foregroundStyle(Color.theme(.texto))
             Text("La voz y las capturas usan Claude. La clave se guarda en el Llavero de tu Mac "
                  + "y solo viaja a Anthropic.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.texto2))
                 .fixedSize(horizontal: false, vertical: true)
             if hasSavedKey {
                 Label("Ya hay una clave guardada. Pega otra solo si quieres cambiarla.",
                       systemImage: "checkmark.circle")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.theme(.bien))
             }
             SecureField("sk-ant-…", text: $keyEntry.text)
-                .textFieldStyle(.roundedBorder)
+                .themedField()
                 .onSubmit(submitKey)
             if keyEntry.isChecking {
                 ProgressView("Comprobando la clave…").controlSize(.small)
             }
             if let message = flow.keyMessage {
-                Text(message).font(.callout).foregroundStyle(.orange)
+                Text(message).font(.callout).foregroundStyle(Color.theme(.peligro))
             }
             Link("Consigue una clave en la consola de Anthropic",
                  destination: URL(string: "https://console.anthropic.com/settings/keys")!)
+                .foregroundStyle(Color.theme(.texto2))
+                .underline()
         }
     }
 
     private var permissions: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Permisos").font(.title2.weight(.semibold))
+            Text("Permisos").font(.title2.weight(.semibold)).foregroundStyle(Color.theme(.texto))
             if let message = flow.keyMessage {
-                Text(message).font(.callout).foregroundStyle(.orange)
+                Text(message).font(.callout).foregroundStyle(Color.theme(.peligro))
             }
             PermissionLine(symbol: "mic", title: "Micrófono", reason: "Para el modo voz.",
                            issue: issue(.microphone), setup: setup)
@@ -95,22 +97,23 @@ struct WelcomeView: View {
             Text("macOS te preguntará al pulsar «Permitir». Puedes cambiarlo cuando quieras en "
                  + "Ajustes del Sistema › Privacidad.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.texto2))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var ready: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Listo").font(.title2.weight(.semibold))
+            Text("Listo").font(.title2.weight(.semibold)).foregroundStyle(Color.theme(.texto))
             if let languages = issue(.languages) {
                 SetupIssueRow(issue: languages, setup: setup) {}
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("Atajos").font(.headline)
+                Text("Atajos").font(.headline).foregroundStyle(Color.theme(.texto))
                 ForEach(ParlaMode.allCases, id: \.self) { mode in
                     ShortcutLine(mode: mode)
                 }
+                LibretaShortcutLine()
             }
             MenuBarHint()
         }
@@ -119,14 +122,16 @@ struct WelcomeView: View {
     private var footer: some View {
         HStack {
             if !flow.isLast {
-                Button("Ahora no") { flow.advance() }
+                Button("Ahora no") { flow.advance() }.buttonStyle(.outline)
             }
             Spacer()
             if flow.isLast {
                 Button("Empezar", action: onFinish)
+                    .buttonStyle(.primary)
                     .keyboardShortcut(.defaultAction)
             } else {
                 Button("Continuar", action: continueTapped)
+                    .buttonStyle(.primary)
                     .keyboardShortcut(.defaultAction)
                     .disabled(keyEntry.isChecking)
             }
@@ -157,7 +162,7 @@ private struct ProgressDots: View {
         HStack(spacing: 6) {
             ForEach(0..<total, id: \.self) { index in
                 Capsule()
-                    .fill(index <= current ? Theme.accent : Color.secondary.opacity(0.3))
+                    .fill(index <= current ? Color.theme(.texto) : Color.theme(.lineaFuerte))
                     .frame(width: 22, height: 4)
             }
         }
@@ -173,11 +178,11 @@ private struct ModeLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: symbol)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Color.theme(.texto))
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium))
-                Text(text).font(.callout).foregroundStyle(.secondary)
+                Text(text).font(.callout).foregroundStyle(Color.theme(.texto2))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -195,30 +200,29 @@ private struct PermissionLine: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.title3)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Color.theme(.texto))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium))
-                Text(reason).font(.caption).foregroundStyle(.secondary)
+                Text(reason).font(.caption).foregroundStyle(Color.theme(.texto2))
             }
             Spacer()
             if let issue {
                 VStack(alignment: .trailing, spacing: 4) {
                     if let label = issue.fix.buttonTitle {
-                        Button(label) { Task { await setup.perform(issue.fix) } }
+                        Button(label) { Task { await setup.perform(issue.fix) } }.buttonStyle(.outline)
                     }
                     if issue.fix == .openScreenRecordingSettingsOrRelaunch {
-                        Button("Reabrir Parla") { setup.relaunch() }
+                        Button("Reabrir Parla") { setup.relaunch() }.buttonStyle(.outline)
                     }
                 }
-                .controlSize(.small)
             } else {
                 Label("Listo", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Color.theme(.bien))
             }
         }
         .padding(10)
-        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .box()
     }
 }
 
@@ -230,9 +234,9 @@ private struct ShortcutLine: View {
             mode: mode, isActive: false,
             shortcut: KeyboardShortcuts.getShortcut(for: mode.shortcutName)?.description)
         HStack {
-            Label(model.title, systemImage: model.symbol)
+            Label(model.title, systemImage: model.symbol).foregroundStyle(Color.theme(.texto))
             Spacer()
-            Text(model.caption).foregroundStyle(.secondary).monospaced()
+            Text(model.caption).foregroundStyle(Color.theme(.texto2)).monospaced()
         }
         .font(.callout)
     }
@@ -247,17 +251,31 @@ private struct MenuBarHint: View {
                 Image(systemName: "wifi")
                 Image(systemName: "character.bubble")
                     .padding(4)
-                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.accent, lineWidth: 1.5))
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.theme(.texto), lineWidth: 1.5))
                 Text("12:30")
             }
             .font(.callout)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+            .foregroundStyle(Color.theme(.texto))
+            .box(radius: ThemeRadius.insignia)
             Text("Parla vive aquí, en la barra de menús, arriba a la derecha.")
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.theme(.texto2))
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+private struct LibretaShortcutLine: View {
+    var body: some View {
+        let model = LibretaTileModel(
+            isOpen: false, shortcut: KeyboardShortcuts.getShortcut(for: .toggleLibreta)?.description)
+        HStack {
+            Label(model.title, systemImage: model.symbol).foregroundStyle(Color.theme(.texto))
+            Spacer()
+            Text(model.caption).foregroundStyle(Color.theme(.texto2)).monospaced()
+        }
+        .font(.callout)
     }
 }

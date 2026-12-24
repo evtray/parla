@@ -5,16 +5,16 @@ import ParlaCore
 @testable import Parla
 
 @Test func cadaFiltroDejaPasarSuOrigen() {
-    #expect(HistoryFilter.all.includes(origin: "system"))
-    #expect(HistoryFilter.voice.includes(origin: "voice"))
-    #expect(!HistoryFilter.voice.includes(origin: "screen"))
-    #expect(HistoryFilter.screen.includes(origin: "screen"))
-    #expect(HistoryFilter.system.includes(origin: "system"))
-    #expect(!HistoryFilter.system.includes(origin: "voice"))
+    #expect(HistoryFilter.all.includes(origin: "system", isFavorite: false))
+    #expect(HistoryFilter.voice.includes(origin: "voice", isFavorite: false))
+    #expect(!HistoryFilter.voice.includes(origin: "screen", isFavorite: true))
+    #expect(HistoryFilter.screen.includes(origin: "screen", isFavorite: false))
+    #expect(HistoryFilter.system.includes(origin: "system", isFavorite: false))
+    #expect(!HistoryFilter.system.includes(origin: "voice", isFavorite: false))
 }
 
 @Test func losFiltrosSeLlamanComoEnLaInterfaz() {
-    #expect(HistoryFilter.allCases.map(\.label) == ["Todo", "Voz", "Capturas", "Subtítulos"])
+    #expect(HistoryFilter.allCases.map(\.label) == ["Todo", "Voz", "Capturas", "Subtítulos", "Favoritas"])
 }
 
 @Test func guardaUnaFraseDeSubtitulos() async throws {
@@ -34,12 +34,14 @@ import ParlaCore
     #expect(stored.first?.createdAt == Date(timeIntervalSince1970: 5))
 }
 
-@Test func laEstrellaSeCombinaConElModo() {
-    #expect(HistoryFilter.voice.includes(origin: "voice", isFavorite: true, favoritesOnly: true))
-    #expect(!HistoryFilter.voice.includes(origin: "voice", isFavorite: false, favoritesOnly: true))
-    #expect(!HistoryFilter.voice.includes(origin: "screen", isFavorite: true, favoritesOnly: true))
-    #expect(HistoryFilter.all.includes(origin: "system", isFavorite: true, favoritesOnly: true))
-    #expect(HistoryFilter.all.includes(origin: "system", isFavorite: false, favoritesOnly: false))
+@Test func favoritasIncluyeCualquierOrigenMarcado() {
+    #expect(HistoryFilter.favorites.includes(origin: "screen", isFavorite: true))
+    #expect(!HistoryFilter.favorites.includes(origin: "voice", isFavorite: false))
+}
+
+@Test func losConteosSonPorFiltro() {
+    let c = HistoryFilter.counts([("voice", true), ("voice", false), ("screen", false), ("system", true)])
+    #expect(c[.all] == 4 && c[.voice] == 2 && c[.screen] == 1 && c[.system] == 1 && c[.favorites] == 2)
 }
 
 @Test func cadaOrigenTieneSuIconoYSuNombre() {

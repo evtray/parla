@@ -9,14 +9,15 @@ struct LastPhraseView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Última frase")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.theme(.texto3))
                 Text(card.plainEnglishText)
-                    .font(Theme.english(.body))
+                    .font(.body)
+                    .foregroundStyle(Color.theme(.texto))
                     .lineLimit(2)
                 if !card.plainOtherText.isEmpty {
                     Text(card.plainOtherText)
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.theme(.texto2))
                         .lineLimit(2)
                 }
             }

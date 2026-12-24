@@ -1,34 +1,27 @@
 import Testing
 import AppKit
+import ParlaCore
 @testable import Parla
 
-@Test func elBlancoSeLeeSobreElAcentoClaro() {
-    #expect(Theme.contrastRatio(Theme.Palette.accentLight, Theme.Palette.onAccentLight) >= 4.5)
-}
-
-@Test func elTextoOscuroSeLeeSobreElAcentoOscuro() {
-    #expect(Theme.contrastRatio(Theme.Palette.accentDark, Theme.Palette.onAccentDark) >= 4.5)
-}
-
-@Test func elTerracotaDelIconoNoServiriaParaTexto() {
-    // Por esto el acento de la interfaz no es el del icono.
-    #expect(Theme.contrastRatio(Theme.Palette.iconBackground, Theme.Palette.white) < 4.5)
-}
-
-@Test func elContrasteDeNegroSobreBlancoEsVeintiuno() {
-    let ratio = Theme.contrastRatio(Theme.RGB(hex: 0x000000), Theme.RGB(hex: 0xFFFFFF))
-    #expect(abs(ratio - 21) < 0.01)
-}
-
-@Test func elAcentoDelCatalogoEsElDeLaPaleta() throws {
-    // Si el catálogo y el código divergieran, los tests de contraste mentirían.
-    let named = try #require(NSColor(named: "AccentColor"))
-    var light: NSColor?
-    NSAppearance(named: .aqua)!.performAsCurrentDrawingAppearance {
-        light = named.usingColorSpace(.sRGB)
+/// Resuelve un color dinámico en una apariencia y devuelve su RGB de 8 bits.
+private func rgb(_ color: NSColor, _ name: NSAppearance.Name) throws -> UInt32 {
+    var resolved: NSColor?
+    NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
+        resolved = color.usingColorSpace(.sRGB)
     }
-    let color = try #require(light)
-    #expect(Int((color.redComponent * 255).rounded()) == 0xB8)
-    #expect(Int((color.greenComponent * 255).rounded()) == 0x4A)
-    #expect(Int((color.blueComponent * 255).rounded()) == 0x26)
+    let c = try #require(resolved)
+    func byte(_ v: CGFloat) -> UInt32 { UInt32((v * 255).rounded()) }
+    return byte(c.redComponent) << 16 | byte(c.greenComponent) << 8 | byte(c.blueComponent)
+}
+
+@Test func elAcentoDelCatalogoEsLaFichaTexto() throws {
+    let named = try #require(NSColor(named: "AccentColor"))
+    #expect(try rgb(named, .aqua) == 0x0A0A0A)
+    #expect(try rgb(named, .darkAqua) == 0xF5F5F5)
+}
+
+@Test func lasFichasCambianConLaApariencia() throws {
+    let fondo = NSColor.theme(.fondo)
+    #expect(try rgb(fondo, .darkAqua) == 0x000000)
+    #expect(try rgb(fondo, .aqua) == 0xFFFFFF)
 }

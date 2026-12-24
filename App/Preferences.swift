@@ -28,6 +28,8 @@ struct Preferences: @unchecked Sendable {
         static let screenRecordingRequested = "screenRecordingRequested"
         static let voiceIDs = "voiceIDs"
         static let listeningSpeed = "listeningSpeed"
+        static let libretaInformal = "libretaInformal"
+        static let libretaModel = "libretaModel"
     }
 
     var translationMode: TranslationMode {
@@ -146,5 +148,22 @@ struct Preferences: @unchecked Sendable {
                 .flatMap(ListeningSpeed.init(rawValue:)) ?? .x100
         }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Key.listeningSpeed) }
+    }
+
+    /// Lo informal que la libreta no marca (voseo, «porfa»…). Sin guardar,
+    /// la lista de partida de Tilde.
+    var libretaInformal: [String] {
+        get { defaults.stringArray(forKey: Key.libretaInformal) ?? InformalSeed.words }
+        nonmutating set { defaults.set(newValue, forKey: Key.libretaInformal) }
+    }
+
+    /// El modelo de la libreta, aparte del de traducir: Haiku no encuentra
+    /// ni las faltas más claras. Por defecto, Opus 5.5.
+    var libretaModel: ClaudeModel {
+        get {
+            defaults.string(forKey: Key.libretaModel)
+                .flatMap(ClaudeModel.init(rawValue:)) ?? .opus55
+        }
+        nonmutating set { defaults.set(newValue.rawValue, forKey: Key.libretaModel) }
     }
 }
