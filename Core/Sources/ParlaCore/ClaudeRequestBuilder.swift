@@ -133,6 +133,40 @@ public struct ClaudeRequestBuilder: Sendable {
         ]
     }
 
+    /// Un objeto estricto: todas sus claves obligatorias y ninguna más.
+    private static func strictObject(_ properties: [String: Any]) -> [String: Any] {
+        [
+            "type": "object",
+            "properties": properties,
+            "required": properties.keys.sorted(),
+            "additionalProperties": false,
+        ]
+    }
+
+    /// El esquema de una consulta. Coincide con `LookupCard`.
+    private static var lookupSchema: [String: Any] {
+        let text: [String: Any] = ["type": "string"]
+        let texts: [String: Any] = ["type": "array", "items": text]
+        return strictObject([
+            "kind": ["type": "string", "enum": LookupKind.allCases.map(\.rawValue)],
+            "unit": text,
+            "lemma": text,
+            "meaning": text,
+            "meanings": texts,
+            "sentenceTranslation": text,
+            "inTranslation": text,
+            "verbs": ["type": "array", "items": strictObject([
+                "base": text, "spanish": text, "tense": text, "spanishTense": text,
+                "forms": texts, "irregular": ["type": "boolean"],
+            ])],
+            "pattern": strictObject(["formula": text, "note": text]),
+            "parts": ["type": "array", "items": strictObject(["english": text, "spanish": text])],
+            "warning": text,
+            "level": text,
+            "savedSense": ["type": "integer"],
+        ])
+    }
+
     /// El esquema de la lectura en vivo. Coincide con `LiveReadingResponse`.
     private static var liveReadingSchema: [String: Any] {
         [
@@ -274,6 +308,31 @@ public struct ClaudeRequestBuilder: Sendable {
                                    schema: captureSchema,
                                    maxTokens: captureMaxTokens),
                            apiKey: apiKey)
+    }
+
+    // MARK: - Consultar lo seleccionado
+
+    /// Las guardadas van numeradas desde 0, como `savedSense`.
+    static func lookupContent(_ query: LookupQuery) -> String {
+        var lines = ["Selección: \(query.selection)"]
+        if let context = query.context, !context.isEmpty {
+            lines.append("Oración: \(context)")
+        } else {
+            lines.append("Sin oración: no se ve el contexto.")
+        }
+        if !query.savedSenses.isEmpty {
+            lines.append("Ya guardadas:")
+            lines += query.savedSenses.enumerated().map { "\($0.offset). \($0.element.lemma) — \($0.element.meaning)" }
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    public func makeLookupRequest(for query: LookupQuery, apiKey: String) throws -> URLRequest {
+        try request(payload(system: LookupSystemPrompt.text,
+                            content: Self.lookupContent(query),
+                            schema: Self.lookupSchema,
+                            maxTokens: maxTokens),
+                    apiKey: apiKey)
     }
 
     // MARK: - Lectura en vivo
