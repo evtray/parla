@@ -108,7 +108,7 @@ struct CaptureCardView: View {
         switch presentation.state {
         case .pending: presentation.forcedKind?.label ?? "📷 Leyendo…"
         case .readyCapture(let card): card.kind.label
-        case .failed, .ready: "📷 Captura"
+        case .failed, .ready, .readyLookup: "📷 Captura"
         }
     }
 
@@ -140,8 +140,8 @@ struct CaptureCardView: View {
             ready(card)
         case .failed(let error):
             failed(error)
-        case .ready:
-            // Una captura nunca recibe una tarjeta de voz.
+        case .ready, .readyLookup:
+            // Una captura nunca recibe una tarjeta de voz ni de consulta.
             EmptyView()
         }
     }

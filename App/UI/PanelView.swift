@@ -45,20 +45,18 @@ struct PanelView: View {
                     Banner(tone: .danger) { Text(error) }
                 }
 
-                if let probe = state.selectionProbe {
-                    HStack(alignment: .top, spacing: 8) {
-                        Text(probe)
-                            .font(.callout)
-                            .foregroundStyle(Color.theme(.texto2))
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                        if state.selectionNeedsPermission {
-                            Button("Abrir Ajustes") { state.openAccessibilitySettings() }
-                                .controlSize(.small)
+                if let notice = state.lookupNotice {
+                    Banner {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(notice.message)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if notice == .noPermission {
+                                Button("Abrir Ajustes del Sistema") { state.openAccessibilitySettings() }
+                                    .buttonStyle(.outline)
+                            }
                         }
-                        IconButton("xmark", help: "Quitar", size: 24) {
-                            state.selectionProbe = nil
-                        }
+                    } trailing: {
+                        IconButton("xmark", help: "Quitar", size: 24) { state.dismissLookupNotice() }
                     }
                 }
 
@@ -93,6 +91,8 @@ struct PanelView: View {
                                         onReclassify: { state.reclassify(card, as: $0) },
                                         onHear: { state.hear($0) },
                                         onDismiss: { state.dismissCard(card) })
+                    } else if card.lookup != nil {
+                        Text(card.foldedPreview)
                     } else {
                         CardView(presentation: card) { state.retry(card) }
                     }

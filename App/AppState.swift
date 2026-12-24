@@ -134,7 +134,12 @@ final class AppState {
     /// La libreta: escribir en español y que Claude marque los errores.
     @ObservationIgnored private(set) var libreta: Libreta!
 
-    init() {
+    init(selectionReader: SelectionReader = .live,
+         lookupKey: @escaping () -> String? = { KeychainStore.shared.apiKey },
+         makeSelectionExplainer: ((_ apiKey: String) -> any SelectionExplainer)? = nil) {
+        self.selectionReader = selectionReader
+        self.lookupKey = lookupKey
+        self.makeSelectionExplainer = makeSelectionExplainer
         windows = WindowCoordinator(
             studioContent: { [unowned self] router in
                 AnyView(StudioView(state: self, router: router)
@@ -197,15 +202,15 @@ final class AppState {
     /// La nueva entra arriba, pegada al texto en vivo, para no tener que buscar
     /// con la vista dónde apareció.
     ///
-    /// Las capturas tienen su propio tope, más alto: las anteriores van
-    /// plegadas en una línea y el panel sirve para volver a ellas.
+    /// Las capturas y las consultas tienen su propio tope, más alto: las
+    /// anteriores van plegadas en una línea y el panel sirve para volver a ellas.
     static func mostRecent(_ cards: [CardPresentation],
                            limit: Int = 3,
-                           captureLimit: Int = 10) -> [CardPresentation] {
+                           foldingLimit: Int = 10) -> [CardPresentation] {
         let sorted = cards.sorted { $0.date > $1.date }
-        let voice = sorted.filter { $0.capture == nil }.prefix(limit)
-        let captures = sorted.filter { $0.capture != nil }.prefix(captureLimit)
-        return (voice + captures).sorted { $0.date > $1.date }
+        let voice = sorted.filter { !$0.folds }.prefix(limit)
+        let folding = sorted.filter(\.folds).prefix(foldingLimit)
+        return (voice + folding).sorted { $0.date > $1.date }
     }
 
     /// No opcional a propósito: un store ausente perdía tarjetas en silencio.
@@ -345,6 +350,7 @@ final class AppState {
         panel?.orderOut(nil)
         panel = nil
         blockedMode = nil
+        lookupNotice = nil
     }
 
     private func upsert(_ utterance: Utterance, _ state: CardState) {
@@ -444,6 +450,11 @@ final class AppState {
         if presentation.capture != nil {
             guard let apiKey = KeychainStore.shared.apiKey else { return }
             sendCapture(presentation, apiKey: apiKey)
+            return
+        }
+        if presentation.lookup != nil {
+            guard let apiKey = lookupKey() else { return }
+            sendLookup(presentation, apiKey: apiKey)
             return
         }
         guard let apiKey = KeychainStore.shared.apiKey,
@@ -589,46 +600,88 @@ final class AppState {
 
     // MARK: - Consultar lo seleccionado
 
-    @ObservationIgnored private let selectionReader = SelectionReader.live
+    @ObservationIgnored private let selectionReader: SelectionReader
+    @ObservationIgnored private let lookupKey: () -> String?
+    /// `nil`: Claude, con el modelo elegido en Ajustes.
+    @ObservationIgnored private let makeSelectionExplainer: ((String) -> any SelectionExplainer)?
     /// Una lectura a la vez: dos ⌘C cruzados dejarían el portapapeles cambiado.
     private var isReadingSelection = false
-    /// Sonda provisional: qué camino leyó la selección y si trajo contexto.
-    var selectionProbe: String?
-    var selectionNeedsPermission = false
+    /// Por qué la última consulta no llegó a ser una tarjeta.
+    private(set) var lookupNotice: LookupNotice?
 
-    /// ⌃⌥E. Por ahora solo enseña lo que leyó, para comprobar en el Mac de
-    /// Edwin qué deja pasar el sandbox en cada app.
+    /// ⌃⌥E: explica lo seleccionado en la app de delante. La clave se comprueba
+    /// antes de leer nada, como en la captura.
     func lookUpSelection() {
         guard !isReadingSelection else { return }
+        guard lookupKey() != nil else {
+            setupError = ExplainerError.missingAPIKey.readableMessage
+            showPanel()
+            return
+        }
         isReadingSelection = true
         Task {
             defer { isReadingSelection = false }
-            let outcome = await selectionReader.read()
-            if case .text(let selected) = outcome {
+            switch await selectionReader.read() {
+            case .noPermission: notify(.noPermission)
+            case .nothing: notify(.nothingSelected)
+            case .text(let selected):
                 // Sin el texto: el log del sistema acaba en los sysdiagnose.
                 Log.pipeline.info("""
                     selección: \(selected.path.rawValue), \(selected.text.count) letras, \
-                    contexto: \(selected.context != nil)
+                    contexto: \(selected.context == nil ? "no" : selected.contextFromScreen ? "pantalla" : "app")
                     """)
+                lookUp(selected.text, context: selected.context, appName: selected.appName)
             }
-            selectionNeedsPermission = outcome == .noPermission
-            selectionProbe = Self.probeLine(for: outcome)
-            showPanel()
         }
     }
 
-    static func probeLine(for outcome: SelectionOutcome) -> String {
-        switch outcome {
-        case .noPermission:
-            return "Parla necesita el permiso de Accesibilidad para leer lo que seleccionas."
-        case .nothing:
-            return "No veo texto seleccionado."
-        case .text(let selected):
-            let path = selected.path == .accessibility ? "accesibilidad" : "copia"
-            let source = selected.contextFromScreen ? "pantalla " : ""
-            let context = selected.context.map { "\(source)«\($0.prefix(120))»" } ?? "no"
-            return "«\(selected.text.prefix(60))» · \(selected.appName ?? "app") · \(path)"
-                + " · contexto: \(context)"
+    /// Consulta un texto que ya se tiene: lo leído de otra app o una palabra
+    /// pulsada en una tarjeta. No va al historial: solo se queda lo guardado.
+    func lookUp(_ text: String, context: String?, appName: String?) {
+        guard let apiKey = lookupKey() else {
+            setupError = ExplainerError.missingAPIKey.readableMessage
+            showPanel()
+            return
+        }
+        switch LookupGate.check(text) {
+        case .empty: notify(.nothingSelected)
+        case .tooLong: notify(.tooLong)
+        case .spanish: notify(.spanish)
+        case .ok(let selection):
+            lookupNotice = nil
+            let presentation = CardPresentation(lookup: LookupQuery(
+                selection: selection, context: context, appName: appName))
+            present(presentation)
+            sendLookup(presentation, apiKey: apiKey)
+        }
+    }
+
+    private func notify(_ notice: LookupNotice) {
+        lookupNotice = notice
+        showPanel()
+    }
+
+    /// ✕ del aviso. Sin nada más que leer, el panel se cierra.
+    func dismissLookupNotice() {
+        lookupNotice = nil
+        hidePanelIfEmpty()
+    }
+
+    private func sendLookup(_ presentation: CardPresentation, apiKey: String) {
+        guard let query = presentation.lookup else { return }
+        presentation.state = .pending
+        let explainer = makeSelectionExplainer?(apiKey) ?? makeExplainer(apiKey: apiKey)
+        Task {
+            do {
+                let card = try await explainer.explainSelection(query)
+                Log.pipeline.info("consulta: \(card.kind.rawValue)")
+                presentation.state = .readyLookup(card)
+            } catch let error as ExplainerError {
+                Log.pipeline.error("consulta fallida: \(error.readableMessage)")
+                presentation.state = .failed(error)
+            } catch {
+                presentation.state = .failed(.network(error.localizedDescription))
+            }
         }
     }
 
@@ -689,7 +742,7 @@ final class AppState {
 
             let presentation = CardPresentation(capture: Capture(
                 imageData: prepared.data, mediaType: prepared.mediaType, capturedAt: Date()))
-            present(capture: presentation)
+            present(presentation)
             sendCapture(presentation, apiKey: apiKey)
         }
     }
@@ -706,9 +759,10 @@ final class AppState {
         return try await capturer.captureRegion()
     }
 
-    /// Pone una captura nueva en el panel: llega abierta y pliega las demás.
-    func present(capture presentation: CardPresentation) {
-        for card in cards where card.capture != nil { card.isExpanded = false }
+    /// Pone una captura o una consulta nueva en el panel: llega abierta y
+    /// pliega las demás.
+    func present(_ presentation: CardPresentation) {
+        for card in cards where card.folds { card.isExpanded = false }
         presentation.isExpanded = true
         cards.append(presentation)
         trimCards()
@@ -719,6 +773,10 @@ final class AppState {
     /// el panel se cierra, como al descartar la cola.
     func dismissCard(_ presentation: CardPresentation) {
         cards.removeAll { $0.id == presentation.id }
+        hidePanelIfEmpty()
+    }
+
+    private func hidePanelIfEmpty() {
         if !isListening, cards.isEmpty, pending.isEmpty { hidePanel() }
     }
 

@@ -18,10 +18,15 @@ enum DebugHooks {
     /// revisar los dos modos sin tocar los ajustes del sistema.
     /// `PARLA_LISTEN_TEXT="…"` abre la ventana «Escuchar» con ese texto en
     /// inglés, y `PARLA_LISTEN_MUTED=1` la deja sin volumen.
+    /// `PARLA_LOOKUP_TEXT="went"` y `PARLA_LOOKUP_CONTEXT="She went home."`:
+    /// consulta ese texto como si se hubiera seleccionado. Gasta tokens.
     static func install(state: AppState) {
         let environment = ProcessInfo.processInfo.environment
         if environment["PARLA_LISTEN_MUTED"] == "1" { state.listening.outputVolume = 0 }
         if let text = environment["PARLA_LISTEN_TEXT"] { state.listen(to: text, language: "en") }
+        if let text = environment["PARLA_LOOKUP_TEXT"] {
+            state.lookUp(text, context: environment["PARLA_LOOKUP_CONTEXT"], appName: "Prueba")
+        }
         if environment["PARLA_PROBE_AUDIO"] == "1" { probeAudio() }
         if environment["PARLA_PROBE_VOICES"] == "1" { probeVoices() }
         if environment["PARLA_PROBE_LIVE"] == "1" {

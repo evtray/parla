@@ -2,16 +2,18 @@ import Foundation
 import Observation
 import ParlaCore
 
-/// De dónde salió la tarjeta. Las dos clases comparten el panel y el orden.
+/// De dónde salió la tarjeta. Las tres clases comparten el panel y el orden.
 enum CardOrigin: Sendable {
     case voice(Utterance)
     case capture(Capture)
+    case lookup(LookupQuery)
 }
 
 enum CardState: Sendable {
     case pending
     case ready(Card)
     case readyCapture(CaptureCard)
+    case readyLookup(LookupCard)
     case failed(ExplainerError)
 }
 
@@ -22,23 +24,25 @@ final class CardPresentation: Identifiable {
     var state: CardState
     /// El caso que el usuario pidió con «¿No era eso?». `nil`: decide el modelo.
     var forcedKind: CaptureKind? = nil
-    /// Una captura plegada es una sola línea en el panel: así se vuelve a una
-    /// anterior sin recorrer textos largos. La nueva llega abierta.
+    /// Una captura o una consulta plegada es una sola línea en el panel: así se
+    /// vuelve a una anterior sin recorrer textos largos. La nueva llega abierta.
     var isExpanded = true
 
     nonisolated var id: UUID {
         switch origin {
         case .voice(let utterance): utterance.id
         case .capture(let capture): capture.id
+        case .lookup(let query): query.id
         }
     }
 
-    /// Cuándo se dijo la frase o se tomó la captura. Ordena el panel, porque
+    /// Cuándo se dijo la frase, se tomó la captura o se hizo la consulta. Ordena el panel, porque
     /// las respuestas llegan desordenadas.
     nonisolated var date: Date {
         switch origin {
         case .voice(let utterance): utterance.startedAt
         case .capture(let capture): capture.capturedAt
+        case .lookup(let query): query.askedAt
         }
     }
 
@@ -52,6 +56,14 @@ final class CardPresentation: Identifiable {
         return nil
     }
 
+    var lookup: LookupQuery? {
+        if case .lookup(let query) = origin { return query }
+        return nil
+    }
+
+    /// Las capturas y las consultas se pliegan; las frases de la voz, no.
+    var folds: Bool { utterance == nil }
+
     init(utterance: Utterance, state: CardState = .pending) {
         self.origin = .voice(utterance)
         self.state = state
@@ -61,24 +73,47 @@ final class CardPresentation: Identifiable {
         self.origin = .capture(capture)
         self.state = state
     }
+
+    init(lookup: LookupQuery, state: CardState = .pending) {
+        self.origin = .lookup(lookup)
+        self.state = state
+    }
 }
 
 extension CardPresentation {
-    /// Lo que se lee en la línea de una captura plegada: el original sin
-    /// Markdown y sin saltos de línea, o qué pasó con ella.
+    /// Lo que se lee en la línea de una tarjeta plegada: el original de la
+    /// captura, sin Markdown y sin saltos de línea, o la unidad de la consulta
+    /// con su glosa; si no, qué pasó con ella.
     var foldedPreview: String {
         switch state {
         case .pending, .ready:
-            ""
+            lookup.map { Self.oneLine($0.selection) } ?? ""
         case .readyCapture(let card) where card.kind == .skip:
             "No encontré texto en la captura."
         case .readyCapture(let card):
             CardMarkdown.plainText(card.source)
                 .split(whereSeparator: \.isNewline)
                 .joined(separator: " ")
+        case .readyLookup(let card) where card.kind == .skip:
+            Self.nothingToExplain
+        case .readyLookup(let card):
+            [Self.oneLine(card.unit), Self.gloss(card)].filter { !$0.isEmpty }.joined(separator: " — ")
         case .failed(let error):
-            error == .refused ? "No se pudo leer esta captura." : error.readableMessage
+            error == .refused && capture != nil
+                ? "No se pudo leer esta captura." : error.readableMessage
         }
+    }
+
+    static let nothingToExplain = "No hay nada que explicar aquí."
+
+    /// La glosa; en una oración, su traducción; sin contexto, las acepciones.
+    private static func gloss(_ card: LookupCard) -> String {
+        if card.kind == .sentence { return oneLine(card.sentenceTranslation) }
+        return card.meaning.isEmpty ? card.meanings.joined(separator: " · ") : card.meaning
+    }
+
+    private static func oneLine(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }
 

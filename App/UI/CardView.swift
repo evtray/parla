@@ -17,8 +17,8 @@ struct CardView: View {
             case .pending:            CardSkeleton()
             case .ready(let card):    ready(card)
             case .failed(let error):  failed(error)
-            // Una tarjeta de voz nunca recibe una de captura.
-            case .readyCapture:       EmptyView()
+            // Una tarjeta de voz nunca recibe una de captura ni de consulta.
+            case .readyCapture, .readyLookup: EmptyView()
             }
         }
         .padding(14)
