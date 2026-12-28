@@ -31,7 +31,7 @@ tiempo verbal, orden de palabras.
 | Traducción y explicación | API de Anthropic, con el modelo que elijas (Opus 5.5 por defecto) |
 | Lectura de capturas | API de Anthropic: la imagen de la región que seleccionas |
 | Subtítulos del sistema | **En tu Mac.** `SpeechAnalyzer` en inglés, la traducción de Apple y una voz de Apple, sin conexión |
-| Consulta de lo seleccionado | API de Anthropic, al pulsar ⌃⌥E o una palabra de la tarjeta: el texto, su oración y las acepciones parecidas que ya guardaste |
+| Consulta de lo seleccionado | API de Anthropic, al pulsar ⌃⌥E, una palabra de la tarjeta o doble clic en el inglés de Parla: el texto, su oración y las acepciones parecidas que ya guardaste |
 | Revisión de la libreta | API de Anthropic, solo al pulsar «Revisar», el texto y su contexto, con los datos sensibles tapados |
 | Historial | SQLite local vía SwiftData |
 
@@ -156,7 +156,18 @@ quitarte de la app donde estás:
 - **Una oración** → su traducción y qué hace cada parte. Pulsa una palabra o una
   parte para consultarla.
 
-Parla lee la selección con el permiso de **Accesibilidad**, que macOS pide la
+En los textos de Parla no hace falta el atajo. En el inglés de una captura
+(Bloques o Intercalado) y en el del historial:
+
+- **Doble clic** en una palabra la explica justo debajo de su oración, sin mover
+  lo que estás leyendo ni abrir otra tarjeta. Con doble clic y arrastrando,
+  explica el trozo.
+- **Triple clic** explica la oración entera.
+
+Hay una explicación a la vista cada vez: otro doble clic la cambia y la ✕ la
+quita.
+
+Parla lee la selección de las otras apps con el permiso de **Accesibilidad**, que macOS pide la
 primera vez; si Parla no sale en la lista de Ajustes del Sistema, añádela con
 «+». En las apps que no dan su texto así, copia la selección un instante y deja
 tu portapapeles como estaba. Si no consigue ver la oración, enseña los

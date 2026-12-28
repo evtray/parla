@@ -8,6 +8,8 @@ import ParlaCore
 struct HistorySection: View {
     /// «Escuchar»: abre la ventana con el inglés de la frase.
     let onHear: (StoredCard) -> Void
+    /// Cada frase abierta lleva la suya.
+    let makeLookup: () -> InlineLookup
     let router: StudioRouter
     @Environment(\.modelContext) private var context
     @Query(sort: \StoredCard.createdAt, order: .reverse) private var cards: [StoredCard]
@@ -102,6 +104,7 @@ struct HistorySection: View {
     private func detail(_ visible: [StoredCard]) -> some View {
         if let card = visible.first(where: { $0.id == router.selectedCard }) {
             HistoryDetail(card: card,
+                          lookup: makeLookup(),
                           onHear: { onHear(card) },
                           onCopy: { copyEnglish(card) },
                           onToggleFavorite: { toggleFavorite(card) },

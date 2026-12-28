@@ -654,18 +654,46 @@ final class AppState {
         case .spanish: notify(.spanish)
         case .ok(let selection):
             lookupNotice = nil
-            // Resuelto: hay clave, y un guardado que falló ya se puede repetir.
-            if [ExplainerError.missingAPIKey.readableMessage, Self.saveFailed].contains(setupError) {
-                setupError = nil
-            }
+            clearSolvedErrors()
             Task {
-                // Van con la petición para que Claude diga si ya está guardada.
-                let saved = await study.candidates(for: selection)
-                let presentation = CardPresentation(lookup: LookupQuery(
-                    selection: selection, context: context, appName: appName, savedSenses: saved))
+                let presentation = await makeLookup(selection, context: context, appName: appName)
                 present(presentation)
                 sendLookup(presentation, apiKey: apiKey)
             }
+        }
+    }
+
+    /// Un doble clic en un texto de Parla: la consulta sale debajo de él, no en
+    /// la lista del panel, y lo que no se manda también se dice ahí. `nil` si ya
+    /// no hace falta porque se pulsó otra cosa.
+    func lookUpInline(_ text: String, context: String?) async -> InlineLookup.Content? {
+        guard let apiKey = lookupKey() else {
+            return .notice(ExplainerError.missingAPIKey.readableMessage)
+        }
+        switch LookupGate.check(text) {
+        case .empty: return nil
+        case .tooLong: return .notice("Es mucho texto para una consulta. Haz doble clic en una palabra.")
+        case .spanish: return .notice(LookupNotice.spanish.message)
+        case .ok(let selection):
+            let presentation = await makeLookup(selection, context: context, appName: "Parla")
+            guard !Task.isCancelled else { return nil }
+            clearSolvedErrors()
+            sendLookup(presentation, apiKey: apiKey)
+            return .card(presentation)
+        }
+    }
+
+    private func makeLookup(_ selection: String, context: String?, appName: String?) async -> CardPresentation {
+        // Van con la petición para que Claude diga si ya está guardada.
+        let saved = await study.candidates(for: selection)
+        return CardPresentation(lookup: LookupQuery(
+            selection: selection, context: context, appName: appName, savedSenses: saved))
+    }
+
+    /// Resuelto: hay clave, y un guardado que falló ya se puede repetir.
+    private func clearSolvedErrors() {
+        if [ExplainerError.missingAPIKey.readableMessage, Self.saveFailed].contains(setupError) {
+            setupError = nil
         }
     }
 
@@ -680,12 +708,13 @@ final class AppState {
         return query.context == nil || card.kind == .sentence ? .saved : .alreadySaved
     }
 
-    private static let saveFailed = "No se pudo guardar en Para estudiar. Inténtalo otra vez."
+    static let saveFailed = "No se pudo guardar en Para estudiar. Inténtalo otra vez."
 
     func save(_ presentation: CardPresentation, meaningIndex: Int?) {
         guard case .readyLookup(let card) = presentation.state, let query = presentation.lookup,
               saveState(for: presentation, meaningIndex: meaningIndex) != .saved else { return }
         let existing = meaningIndex == nil ? Self.savedSense(of: card, in: query) : nil
+        if setupError == Self.saveFailed { setupError = nil }
         // Antes de escribir: dos pulsaciones seguidas no guardan dos veces.
         presentation.savedMeanings.insert(meaningIndex)
         Task {

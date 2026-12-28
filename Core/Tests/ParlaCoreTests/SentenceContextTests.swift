@@ -162,3 +162,30 @@ private let repeated = "They charge a fee. Who is in charge today?"
     #expect(SentenceContext.sentence(in: repeated, selection: "fee", offset: nil) == "They charge a fee.")
     #expect(SentenceContext.sentence(in: repeated, selection: "invoice", offset: 3) == nil)
 }
+
+// MARK: - La oración entera, para consultarla
+
+@Test func laOracionEnteraSaleSinLosEspaciosDeAlrededor() throws {
+    let text = "We got your email. We will get back to you soon. Thanks!"
+    let sentence = SentenceContext.sentenceRange(in: text, around: try range(of: "back", in: text))
+    #expect(text[sentence] == "We will get back to you soon.")
+}
+
+/// El tope de letras es para el contexto: lo que se consulta no se recorta.
+@Test func laOracionEnteraNoSeRecorta() throws {
+    let filler = Array(repeating: "word", count: 90).joined(separator: " ")
+    let text = filler + " the deadline slipped " + filler
+    #expect(SentenceContext.sentenceRange(in: text, around: try range(of: "deadline", in: text))
+            == text.startIndex..<text.endIndex)
+}
+
+/// Un triple clic llega como un punto, sin letras: dentro, al final o en un texto vacío.
+@Test func deUnPuntoSaleLaOracionDondeEsta() throws {
+    let text = "We got your email. We will get back to you soon."
+    let inside = try range(of: "back", in: text).lowerBound
+    #expect(text[SentenceContext.sentenceRange(in: text, around: inside..<inside)]
+            == "We will get back to you soon.")
+    #expect(text[SentenceContext.sentenceRange(in: text, around: text.endIndex..<text.endIndex)]
+            == "We will get back to you soon.")
+    #expect(SentenceContext.sentenceRange(in: "", around: "".startIndex..<"".endIndex).isEmpty)
+}

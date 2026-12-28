@@ -21,7 +21,7 @@ struct PanelView: View {
     }
 
     private var scroll: some View {
-        ScrollView {
+        RevealingScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if let progress = state.downloadProgress {
                     ProgressView("Descargando modelo de español…", value: progress)
@@ -91,6 +91,7 @@ struct PanelView: View {
                 ForEach(state.visibleCards) { card in
                     if card.capture != nil {
                         CaptureCardView(presentation: card,
+                                        lookup: InlineLookup(state: state),
                                         onRetry: { state.retry(card) },
                                         onReclassify: { state.reclassify(card, as: $0) },
                                         onHear: { state.hear($0) },

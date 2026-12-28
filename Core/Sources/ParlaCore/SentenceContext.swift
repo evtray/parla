@@ -8,8 +8,37 @@ public enum SentenceContext {
     /// entera, que es caro de mandar y dice menos que unas líneas.
     public static let maxLength = 300
 
+    /// La oración entera donde está `range`, sin tope de letras ni espacios
+    /// alrededor. Un rango vacío es un punto del texto: vale la letra que tiene al lado.
+    public static func sentenceRange(in text: String, around range: Range<String.Index>) -> Range<String.Index> {
+        guard !text.isEmpty else { return range }
+        var range = range
+        if range.isEmpty {
+            let letter = range.lowerBound == text.endIndex ? text.index(before: text.endIndex) : range.lowerBound
+            range = letter..<text.index(after: letter)
+        }
+        var sentence = wholeSentence(in: text, around: range)
+        while !sentence.isEmpty, text[sentence.lowerBound].isWhitespace {
+            sentence = text.index(after: sentence.lowerBound)..<sentence.upperBound
+        }
+        while !sentence.isEmpty, text[text.index(before: sentence.upperBound)].isWhitespace {
+            sentence = sentence.lowerBound..<text.index(before: sentence.upperBound)
+        }
+        return sentence
+    }
+
     /// `nil` si alrededor de la selección no hay nada más que ella.
     public static func sentence(in text: String, around range: Range<String.Index>) -> String? {
+        var sentence = wholeSentence(in: text, around: range)
+        if text.distance(from: sentence.lowerBound, to: sentence.upperBound) > maxLength {
+            sentence = window(in: text, within: sentence, around: range)
+        }
+        let result = text[sentence].trimmingCharacters(in: .whitespacesAndNewlines)
+        let selection = text[range].trimmingCharacters(in: .whitespacesAndNewlines)
+        return result.isEmpty || result == selection ? nil : result
+    }
+
+    private static func wholeSentence(in text: String, around range: Range<String.Index>) -> Range<String.Index> {
         let tokenizer = NLTokenizer(unit: .sentence)
         tokenizer.setLanguage(.english)
         tokenizer.string = text
@@ -23,13 +52,7 @@ public enum SentenceContext {
             }
             return token.lowerBound < range.upperBound
         }
-        var sentence = start..<end
-        if text.distance(from: start, to: end) > maxLength {
-            sentence = window(in: text, within: sentence, around: range)
-        }
-        let result = text[sentence].trimmingCharacters(in: .whitespacesAndNewlines)
-        let selection = text[range].trimmingCharacters(in: .whitespacesAndNewlines)
-        return result.isEmpty || result == selection ? nil : result
+        return start..<end
     }
 
     // MARK: - Desde un párrafo que da la app

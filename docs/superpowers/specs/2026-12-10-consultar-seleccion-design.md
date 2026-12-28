@@ -278,6 +278,22 @@ de la otra app: ni la pantalla ni el resto del documento. El recuadro que se
 lee para buscar la oración se procesa en el Mac y se descarta. El README lo dice en
 «Cómo funciona».
 
+### 4.9 Doble clic en los textos de Parla (2026-12-27)
+
+⌃⌥E no sirve dentro del panel: nunca toma el foco, así que el atajo lee la app
+de detrás. En el inglés de una captura (Bloques e Intercalado) y del historial,
+el doble clic consulta la palabra con su oración como contexto, y el triple, la
+oración. El español no responde.
+
+Edwin eligió que la explicación salga **debajo de la oración**, y no como una
+tarjeta nueva arriba del panel (que además pliega la captura que se está
+leyendo): los ojos no se mueven del sitio. Hay una sola a la vez, no entra en la
+lista del panel y se guarda igual que las demás. Lo que no se manda (sin clave,
+muy largo, en español) también se dice ahí, porque en Estudio el panel no se ve.
+
+El inglés pasa de `Text` a un `NSTextView` (`EnglishText`), como en «Escuchar»:
+SwiftUI no dice qué palabra se pulsó.
+
 ## 5. Pruebas
 
 - **Core:** sacar la oración que contiene un rango dentro de un texto; sacarla

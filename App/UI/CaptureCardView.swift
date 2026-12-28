@@ -6,6 +6,8 @@ import ParlaCore
 /// hora, para volver a una captura anterior sin recorrer textos largos.
 struct CaptureCardView: View {
     let presentation: CardPresentation
+    /// La consulta de un doble clic en su inglés. SwiftUI conserva la primera.
+    @State var lookup: InlineLookup
     let onRetry: () -> Void
     let onReclassify: (CaptureKind) -> Void
     let onHear: (CaptureCard) -> Void
@@ -92,10 +94,12 @@ struct CaptureCardView: View {
             if let pairs {
                 InterlinearView(blocks: pairs,
                                 sourceIsEnglish: side.sourceIsEnglish,
-                                resultIsEnglish: side.resultIsEnglish)
+                                resultIsEnglish: side.resultIsEnglish,
+                                lookup: lookup)
             } else {
                 if layout == .interlinear { InterlinearUnavailableNote() }
-                CaptureBlocksView(source: card.source, result: card.result, kind: card.kind, side: side)
+                CaptureBlocksView(source: card.source, result: card.result, kind: card.kind, side: side,
+                                  lookup: lookup)
             }
 
             if card.kind == .correct && card.why.isEmpty {
@@ -111,7 +115,11 @@ struct CaptureCardView: View {
             Menu("¿No era eso?") {
                 ForEach(CaptureKind.allCases.filter { $0 != .skip && $0 != card.kind },
                         id: \.self) { kind in
-                    Button(kind.menuLabel) { onReclassify(kind) }
+                    Button(kind.menuLabel) {
+                        // El texto va a ser otro: lo consultado ya no está debajo de su oración.
+                        lookup.close()
+                        onReclassify(kind)
+                    }
                 }
             }
             .menuStyle(.borderlessButton)

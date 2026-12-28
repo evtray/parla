@@ -304,3 +304,133 @@ private func went(savedSense: Int) -> LookupCard {
     #expect(state.setupError == nil)
     #expect(await eventually { readyLookup(state.visibleCards.first) != nil })
 }
+
+// MARK: - Debajo de la oración
+
+@MainActor
+private func inlineCard(_ inline: InlineLookup) -> CardPresentation? {
+    if case .card(let card) = inline.shown?.content { card } else { nil }
+}
+
+@MainActor
+private func inlineNotice(_ inline: InlineLookup) -> String? {
+    if case .notice(let text) = inline.shown?.content { text } else { nil }
+}
+
+private let sentencePlace = InlineLookup.Place.pair(block: 0, pair: 1)
+
+@Test @MainActor func elDobleClicEnParlaExplicaDebajoSinTocarElPanel() async throws {
+    let explainer = FakeSelectionExplainer([.success(wentCard)])
+    let state = makeState(explainer)
+    defer { state.hidePanel() }
+    let reading = CardPresentation(capture: Capture(imageData: Data(), mediaType: "image/png", capturedAt: Date()))
+    state.present(reading)
+    let inline = InlineLookup(state: state)
+    inline.lookUp("went", context: "She went home.", at: sentencePlace)
+    #expect(await eventually { readyLookup(inlineCard(inline)) == wentCard })
+    #expect(inline.shown?.place == sentencePlace)
+    #expect(explainer.queries.first?.context == "She went home.")
+    // Lo que se está leyendo sigue abierto y solo.
+    #expect(state.visibleCards.map(\.id) == [reading.id])
+    #expect(reading.isExpanded)
+}
+
+@Test @MainActor func laConsultaDeDebajoSeGuarda() async throws {
+    let study = makeStudy()
+    let state = makeState(FakeSelectionExplainer([.success(wentCard)]), study: study.store)
+    let inline = InlineLookup(state: state)
+    inline.lookUp("went", context: "She went home.", at: .title)
+    #expect(await eventually { readyLookup(inlineCard(inline)) != nil })
+    let card = try #require(inlineCard(inline))
+    state.save(card, meaningIndex: nil)
+    #expect(await eventually { studied(study.container).first?.examples?.count == 1 })
+    let example = try #require(studied(study.container).first?.examples?.first)
+    #expect(example.sentence == "She went home.")
+    #expect(example.appName == "Parla")
+}
+
+@Test @MainActor func otraPalabraSustituyeALaAnterior() async {
+    let explainer = FakeSelectionExplainer([.success(wentCard)])
+    let inline = InlineLookup(state: makeState(explainer))
+    inline.lookUp("went", context: "She went home.", at: sentencePlace)
+    #expect(await eventually { readyLookup(inlineCard(inline)) != nil })
+    inline.lookUp("home", context: "She went home.", at: .title)
+    #expect(await eventually { inline.shown?.place == .title })
+    #expect(inlineCard(inline)?.lookup?.selection == "home")
+}
+
+/// Dos dobles clics seguidos: solo se manda y se enseña el último.
+@Test @MainActor func soloCuentaElUltimoDobleClic() async {
+    let explainer = FakeSelectionExplainer([.success(wentCard)])
+    let inline = InlineLookup(state: makeState(explainer))
+    inline.lookUp("went", context: "She went home.", at: sentencePlace)
+    inline.lookUp("home", context: "She went home.", at: sentencePlace)
+    #expect(await eventually { readyLookup(inlineCard(inline)) != nil })
+    #expect(explainer.queries.map(\.selection) == ["home"])
+}
+
+@Test @MainActor func laMismaPalabraOtraVezNoGastaOtraPeticion() async {
+    let explainer = FakeSelectionExplainer([.success(wentCard)])
+    let inline = InlineLookup(state: makeState(explainer))
+    inline.lookUp("went", context: "She went home.", at: sentencePlace)
+    #expect(await eventually { readyLookup(inlineCard(inline)) != nil })
+    inline.lookUp("went", context: "She went home.", at: sentencePlace)
+    try? await Task.sleep(for: .milliseconds(80))
+    #expect(explainer.queries.count == 1)
+}
+
+/// En un párrafo, la misma palabra puede querer decir otra cosa en otra oración.
+@Test @MainActor func laMismaPalabraEnOtraOracionEsOtraConsulta() async {
+    let explainer = FakeSelectionExplainer([.success(wentCard)])
+    let inline = InlineLookup(state: makeState(explainer))
+    let place = InlineLookup.Place.block(0, ofResult: false)
+    inline.lookUp("went", context: "She went home.", at: place)
+    #expect(await eventually { readyLookup(inlineCard(inline)) != nil })
+    inline.lookUp("went", context: "The milk went bad.", at: place)
+    #expect(await eventually { explainer.queries.map(\.context) == ["She went home.", "The milk went bad."] })
+}
+
+@Test @MainActor func siFalloElDobleClicVuelveAPedirla() async {
+    let explainer = FakeSelectionExplainer([.failure(.malformedResponse), .success(wentCard)])
+    let inline = InlineLookup(state: makeState(explainer))
+    inline.lookUp("went", context: "She went home.", at: sentencePlace)
+    #expect(await eventually { hasFailed(inlineCard(inline)) })
+    inline.lookUp("went", context: "She went home.", at: sentencePlace)
+    #expect(await eventually { readyLookup(inlineCard(inline)) == wentCard })
+}
+
+@Test @MainActor func cerrarQuitaLaConsultaYLaQueVieneDeCamino() async {
+    let explainer = FakeSelectionExplainer([.success(wentCard)])
+    let inline = InlineLookup(state: makeState(explainer))
+    inline.lookUp("went", context: "She went home.", at: sentencePlace)
+    #expect(await eventually { inline.shown != nil })
+    inline.close()
+    #expect(inline.shown == nil)
+    inline.lookUp("home", context: "She went home.", at: sentencePlace)
+    inline.close()
+    try? await Task.sleep(for: .milliseconds(80))
+    #expect(inline.shown == nil)
+    #expect(explainer.queries.map(\.selection) == ["went"])
+}
+
+/// En Estudio el panel no se ve: el motivo sale donde se pulsó.
+@Test(arguments: [("Quedamos mañana a las diez", "español"),
+                  (String(repeating: "word ", count: 200), "doble clic")])
+@MainActor func loQueNoSeMandaLoDiceDebajo(_ text: String, _ reason: String) async {
+    let explainer = FakeSelectionExplainer([.success(wentCard)])
+    let state = makeState(explainer)
+    let inline = InlineLookup(state: state)
+    inline.lookUp(text, context: nil, at: sentencePlace)
+    #expect(await eventually { inlineNotice(inline)?.contains(reason) == true })
+    #expect(state.lookupNotice == nil)
+    #expect(explainer.queries.isEmpty)
+}
+
+@Test @MainActor func sinClaveLoDiceDebajo() async {
+    let state = AppState(selectionReader: reader("went"), lookupKey: { nil }, study: makeStudy().store,
+                         makeSelectionExplainer: { _ in FakeSelectionExplainer([.success(wentCard)]) })
+    let inline = InlineLookup(state: state)
+    inline.lookUp("went", context: nil, at: .title)
+    #expect(await eventually { inlineNotice(inline) == ExplainerError.missingAPIKey.readableMessage })
+    #expect(state.setupError == nil)
+}

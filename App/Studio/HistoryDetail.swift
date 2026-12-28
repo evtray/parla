@@ -129,6 +129,8 @@ extension StoredCard {
 /// acciones) y, debajo, el contenido de la tarjeta.
 struct HistoryDetail: View {
     let card: StoredCard
+    /// La consulta de un doble clic en su inglés. SwiftUI conserva la primera.
+    @State var lookup: InlineLookup
     let onHear: () -> Void
     let onCopy: () -> Void
     let onToggleFavorite: () -> Void
@@ -149,7 +151,7 @@ struct HistoryDetail: View {
     var body: some View {
         // Una vez por pasada: lee el Markdown de los dos textos.
         let showsBlocks = card.showsCaptureBlocks
-        ScrollView {
+        RevealingScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header(showsBlocks: showsBlocks)
                 if hasContent(showsBlocks: showsBlocks) {
@@ -166,6 +168,9 @@ struct HistoryDetail: View {
         }
     }
 
+    /// `.title` es de 22 pt en la Mac, lo que pide la cabecera de detalle del tema.
+    private static let titleFont = Font.system(.title).weight(.semibold)
+
     private func header(showsBlocks: Bool) -> some View {
         let title = card.detailTitle(showsBlocks: showsBlocks)
         return VStack(alignment: .leading, spacing: 0) {
@@ -178,22 +183,29 @@ struct HistoryDetail: View {
                 if title.isEmpty {
                     Text("(sin traducción)").foregroundStyle(Color.theme(.texto3))
                 } else {
-                    Text(title).foregroundStyle(Color.theme(.texto))
+                    CardText(text: AttributedString(title), font: Self.titleFont, color: .texto,
+                             onLookUp: lookup.asking(at: .title))
                 }
             }
-            // `.title` es de 22 pt en la Mac, lo que pide la cabecera de detalle del tema.
-            .font(.system(.title).weight(.semibold))
+            .font(Self.titleFont)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.top, 10)
+            InlineLookupSlot(lookup: lookup, place: .title,
+                             translated: showsBlocks || card.englishSide == .both || card.plainOtherText.isEmpty
+                                 ? nil : title)
+                .padding(.top, 10)
 
             // En bloques, el otro texto va entero abajo con su nombre.
             if !showsBlocks, !card.plainOtherText.isEmpty {
-                Text(card.plainOtherText)
-                    .foregroundStyle(Color.theme(.texto2))
+                // En una corrección, el borrador también es inglés.
+                CardText(text: AttributedString(card.plainOtherText), font: .body, color: .texto2,
+                         onLookUp: card.englishSide == .both ? lookup.asking(at: .draft) : nil)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
+                InlineLookupSlot(lookup: lookup, place: .draft)
+                    .padding(.top, 10)
             }
 
             HStack(spacing: 8) {
@@ -239,11 +251,13 @@ struct HistoryDetail: View {
         if layout == .interlinear, let pairs = Interlinear.pair(source: card.source, result: card.result) {
             InterlinearView(blocks: pairs,
                             sourceIsEnglish: side.sourceIsEnglish,
-                            resultIsEnglish: side.resultIsEnglish)
+                            resultIsEnglish: side.resultIsEnglish,
+                            lookup: lookup)
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 if layout == .interlinear { InterlinearUnavailableNote() }
-                CaptureBlocksView(source: card.source, result: card.result, kind: kind, side: side)
+                CaptureBlocksView(source: card.source, result: card.result, kind: kind, side: side,
+                                  lookup: lookup)
             }
         }
     }

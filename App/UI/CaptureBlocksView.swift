@@ -11,25 +11,18 @@ struct CaptureBlocksView: View {
     let kind: CaptureKind
     /// En qué lado está el inglés.
     let side: EnglishSide
-
-    init(source: String, result: String, kind: CaptureKind, side: EnglishSide) {
-        self.source = source
-        self.result = result
-        self.kind = kind
-        self.side = side
-    }
+    let lookup: InlineLookup
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             section("Original") {
                 MarkdownBlocks(blocks: CardMarkdown.parse(source),
-                               font: side.sourceIsEnglish ? .system(.callout) : .callout)
-                    .foregroundStyle(Color.theme(.texto2))
+                               font: side.sourceIsEnglish ? .system(.callout) : .callout, color: .texto2,
+                               lookup: side.sourceIsEnglish ? lookup : nil)
             }
 
             section(kind.resultTitle) {
                 resultText
-                    .foregroundStyle(Color.theme(.texto))
                     .padding(.leading, 12)
                     .overlay(alignment: .leading) {
                         Rectangle()
@@ -54,13 +47,19 @@ struct CaptureBlocksView: View {
     private var resultText: some View {
         let blocks = CardMarkdown.parse(result)
         if CardMarkdown.isPlain(blocks) {
-            Text(MarkdownBlocks.attributed(result))
-                .font(side.resultIsEnglish ? .system(.title3).weight(.semibold)
-                                           : .title3.weight(.semibold))
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+            let place = InlineLookup.Place.block(0, ofResult: true)
+            VStack(alignment: .leading, spacing: 8) {
+                CardText(text: MarkdownBlocks.attributed(result),
+                         font: side.resultIsEnglish ? .system(.title3).weight(.semibold)
+                                                    : .title3.weight(.semibold),
+                         color: .texto, onLookUp: side.resultIsEnglish ? lookup.asking(at: place) : nil)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                InlineLookupSlot(lookup: lookup, place: place)
+            }
         } else {
-            MarkdownBlocks(blocks: blocks, font: side.resultIsEnglish ? .system(.body) : .body)
+            MarkdownBlocks(blocks: blocks, font: side.resultIsEnglish ? .system(.body) : .body, color: .texto,
+                           lookup: side.resultIsEnglish ? lookup : nil, isResult: true)
         }
     }
 }

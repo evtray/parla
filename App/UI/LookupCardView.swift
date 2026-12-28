@@ -30,30 +30,54 @@ struct LookupCardView: View {
                 IconButton("speaker.wave.2", help: "Escuchar en inglés", size: 24) { onHear(card.unit) }
             }
         } content: {
-            content
+            LookupContent(presentation: presentation, saveState: saveState, onSave: onSave,
+                          onLookUp: onLookUp, onRetry: onRetry)
         }
     }
 
-    private var readyCard: LookupCard? {
-        if case .readyLookup(let card) = presentation.state, card.kind != .skip { return card }
+    private var readyCard: LookupCard? { presentation.explainedLookup }
+}
+
+extension CardPresentation {
+    /// La consulta que explicó algo: se puede escuchar.
+    var explainedLookup: LookupCard? {
+        if case .readyLookup(let card) = state, card.kind != .skip { return card }
         return nil
     }
+}
 
-    @ViewBuilder
-    private var content: some View {
+/// Lo que explica una consulta, igual en la tarjeta del panel y debajo de una
+/// oración de Parla.
+struct LookupContent: View {
+    let presentation: CardPresentation
+    let saveState: (Int?) -> LookupSaveState
+    let onSave: (Int?) -> Void
+    let onLookUp: (String) -> Void
+    let onRetry: () -> Void
+    /// Lo que la primera línea deja libre a la derecha, para los botones de
+    /// quien la enseña debajo de una oración.
+    var firstLineInset: CGFloat = 0
+    /// Falso si la oración y su traducción ya están justo encima.
+    var showsSentence = true
+
+    private var isInline: Bool { firstLineInset > 0 }
+
+    var body: some View {
         switch presentation.state {
         case .pending:
             VStack(alignment: .leading, spacing: 10) {
                 Text(presentation.lookup?.selection ?? "")
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Color.theme(.texto))
-                    .lineLimit(3)
+                    .lineLimit(isInline ? 1 : 3)
+                    .padding(.trailing, firstLineInset)
                 CardSkeleton()
             }
         case .readyLookup(let card) where card.kind == .skip:
             Text(CardPresentation.nothingToExplain)
                 .font(.callout)
                 .foregroundStyle(Color.theme(.texto2))
+                .padding(.trailing, firstLineInset)
         case .readyLookup(let card) where card.kind == .sentence:
             sentence(card)
         case .readyLookup(let card):
@@ -63,6 +87,8 @@ struct LookupCardView: View {
                 Text(error.readableMessage)
                     .font(.callout)
                     .foregroundStyle(Color.theme(.texto2))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.trailing, firstLineInset)
                 if error.allowsRetry {
                     Button("Reintentar", action: onRetry).buttonStyle(.outline)
                 }
@@ -87,6 +113,7 @@ struct LookupCardView: View {
                         Badge(card.level).help("Nivel aproximado de este significado")
                     }
                 }
+                .padding(.trailing, firstLineInset)
                 if !card.meaning.isEmpty {
                     Text(card.meaning)
                         .fixedSize(horizontal: false, vertical: true)
@@ -100,7 +127,7 @@ struct LookupCardView: View {
             }
             .foregroundStyle(Color.theme(.texto))
 
-            context(card)
+            if showsSentence { context(card) }
             if card.meaning.isEmpty, !card.meanings.isEmpty { senses(card) }
             grammar(card, unit: card.kind == .verb ? card.unit : nil)
             if !(card.meaning.isEmpty && !card.meanings.isEmpty) { saveButton(nil) }
@@ -156,10 +183,13 @@ struct LookupCardView: View {
                     saveButton(index)
                 }
             }
-            Text("Para el significado exacto, selecciona la oración entera.")
-                .font(.caption)
-                .foregroundStyle(Color.theme(.texto3))
-                .fixedSize(horizontal: false, vertical: true)
+            // Debajo de una oración ya se mandó todo lo que había.
+            if !isInline {
+                Text("Para el significado exacto, selecciona la oración entera.")
+                    .font(.caption)
+                    .foregroundStyle(Color.theme(.texto3))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -167,28 +197,33 @@ struct LookupCardView: View {
 
     private func sentence(_ card: LookupCard) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                FlowLayout(spacing: 4) {
-                    ForEach(Array(LookupCardText.words(in: card.unit).enumerated()), id: \.offset) { _, word in
-                        if word.word.isEmpty {
-                            Text(word.shown)
-                        } else {
-                            TappableWord(text: word.shown) { onLookUp(word.word) }
+            if showsSentence {
+                VStack(alignment: .leading, spacing: 6) {
+                    FlowLayout(spacing: 4) {
+                        ForEach(Array(LookupCardText.words(in: card.unit).enumerated()), id: \.offset) { _, word in
+                            if word.word.isEmpty {
+                                Text(word.shown)
+                            } else {
+                                TappableWord(text: word.shown) { onLookUp(word.word) }
+                            }
                         }
                     }
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.theme(.texto))
+                    .padding(.trailing, firstLineInset)
+                    Text(card.sentenceTranslation)
+                        .font(.callout)
+                        .foregroundStyle(Color.theme(.texto2))
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.body.weight(.medium))
-                .foregroundStyle(Color.theme(.texto))
-                Text(card.sentenceTranslation)
-                    .font(.callout)
-                    .foregroundStyle(Color.theme(.texto2))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+            } else if card.parts.isEmpty {
+                firstLabel("La oración")
             }
 
             if !card.parts.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    SectionLabel("Por partes")
+                    if showsSentence { SectionLabel("Por partes") } else { firstLabel("Por partes") }
                     ForEach(Array(card.parts.enumerated()), id: \.offset) { _, part in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             TappableWord(text: part.english) { onLookUp(part.english) }
@@ -205,6 +240,12 @@ struct LookupCardView: View {
             saveButton(nil)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Una etiqueta que hace de primera línea: ocupa el alto de los botones que
+    /// tiene al lado, para que lo de debajo no los toque.
+    private func firstLabel(_ text: String) -> some View {
+        SectionLabel(text).frame(minHeight: InlineLookupView.buttonSize)
     }
 
     // MARK: - Gramática
