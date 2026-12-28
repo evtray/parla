@@ -6,6 +6,8 @@ import ParlaCore
 /// hora, para volver a una captura anterior sin recorrer textos largos.
 struct CaptureCardView: View {
     let presentation: CardPresentation
+    /// La consulta de un doble clic en su inglés. SwiftUI conserva la primera.
+    @State var lookup: InlineLookup
     let onRetry: () -> Void
     let onReclassify: (CaptureKind) -> Void
     let onHear: (CaptureCard) -> Void
@@ -17,75 +19,20 @@ struct CaptureCardView: View {
     @AppStorage(Preferences.captureLayoutKey) private var layout: CaptureLayout = .blocks
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            if presentation.isExpanded {
-                content
-                    .transition(.opacity)
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, presentation.isExpanded ? 12 : 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .box(radius: ThemeRadius.tarjeta)
-    }
-
-    // MARK: - Cabecera
-
-    /// La franja de la izquierda pliega y despliega; los controles van aparte,
-    /// fuera del gesto: el selector es un control de AppKit y un toque suyo no
-    /// debe plegar la tarjeta.
-    private var header: some View {
-        HStack(spacing: 8) {
-            foldArea
-            if presentation.isExpanded, let card = readyCard {
+        FoldingCard(presentation: presentation, title: title,
+                    dismissHelp: "Quitar del panel (sigue en el historial)", onDismiss: onDismiss) {
+            if let card = readyCard {
                 layoutPicker
                 IconButton("speaker.wave.2", help: "Escuchar el inglés", size: 24) {
                     onHear(card)
                 }
             }
-            IconButton("xmark", help: "Quitar del panel (sigue en el historial)", size: 24,
-                       action: onDismiss)
+        } content: {
+            content
         }
     }
 
-    private var foldArea: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "chevron.right")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(Color.theme(.texto3))
-                .rotationEffect(.degrees(presentation.isExpanded ? 90 : 0))
-                .frame(width: 10)
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.theme(.texto2))
-                .fixedSize()
-            if presentation.isExpanded {
-                // Con el selector, un título largo y la hora no caben a 320 pt:
-                // la hora es lo que sobra.
-                ViewThatFits(in: .horizontal) {
-                    time
-                    Color.clear.frame(width: 0, height: 0)
-                }
-                Spacer(minLength: 0)
-            } else {
-                Text(presentation.foldedPreview)
-                    .font(.caption)
-                    .foregroundStyle(Color.theme(.texto))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                time
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            withAnimation(.easeOut(duration: 0.18)) { presentation.isExpanded.toggle() }
-        }
-        .help(presentation.isExpanded ? "Plegar" : "Abrir")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(presentation.isExpanded ? "Pliega la tarjeta" : "Abre la tarjeta")
-    }
+    // MARK: - Cabecera
 
     /// Bloques | Intercalado, con iconos: con texto no cabe a 320 pt.
     private var layoutPicker: some View {
@@ -108,15 +55,8 @@ struct CaptureCardView: View {
         switch presentation.state {
         case .pending: presentation.forcedKind?.label ?? "📷 Leyendo…"
         case .readyCapture(let card): card.kind.label
-        case .failed, .ready: "📷 Captura"
+        case .failed, .ready, .readyLookup: "📷 Captura"
         }
-    }
-
-    private var time: some View {
-        Text(presentation.date.formatted(date: .omitted, time: .shortened))
-            .font(.figure(.caption))
-            .foregroundStyle(Color.theme(.texto3))
-            .fixedSize()
     }
 
     /// La tarjeta que se puede escuchar: lista y con texto.
@@ -140,8 +80,8 @@ struct CaptureCardView: View {
             ready(card)
         case .failed(let error):
             failed(error)
-        case .ready:
-            // Una captura nunca recibe una tarjeta de voz.
+        case .ready, .readyLookup:
+            // Una captura nunca recibe una tarjeta de voz ni de consulta.
             EmptyView()
         }
     }
@@ -154,10 +94,12 @@ struct CaptureCardView: View {
             if let pairs {
                 InterlinearView(blocks: pairs,
                                 sourceIsEnglish: side.sourceIsEnglish,
-                                resultIsEnglish: side.resultIsEnglish)
+                                resultIsEnglish: side.resultIsEnglish,
+                                lookup: lookup)
             } else {
                 if layout == .interlinear { InterlinearUnavailableNote() }
-                CaptureBlocksView(source: card.source, result: card.result, kind: card.kind, side: side)
+                CaptureBlocksView(source: card.source, result: card.result, kind: card.kind, side: side,
+                                  lookup: lookup)
             }
 
             if card.kind == .correct && card.why.isEmpty {
@@ -173,7 +115,11 @@ struct CaptureCardView: View {
             Menu("¿No era eso?") {
                 ForEach(CaptureKind.allCases.filter { $0 != .skip && $0 != card.kind },
                         id: \.self) { kind in
-                    Button(kind.menuLabel) { onReclassify(kind) }
+                    Button(kind.menuLabel) {
+                        // El texto va a ser otro: lo consultado ya no está debajo de su oración.
+                        lookup.close()
+                        onReclassify(kind)
+                    }
                 }
             }
             .menuStyle(.borderlessButton)

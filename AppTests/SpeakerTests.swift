@@ -1,3 +1,4 @@
+import AVFoundation
 import Testing
 @testable import Parla
 
@@ -89,4 +90,11 @@ private func voice(_ language: String, _ quality: Int, _ id: String = "") -> Spe
         voice("es-MX", 1, "com.apple.voice.compact.es-MX.Paulina"),
     ])
     #expect(chosen?.identifier == "com.apple.voice.compact.es-MX.Paulina")
+}
+
+/// Quien espera el silencio abre el micrófono: tiene que haberse *oído* todo.
+/// Los subtítulos van al día con el video y siguen con el aviso temprano.
+@Test func elSilencioSeAvisaCuandoYaSeOyo() {
+    #expect(Speaker.completion(announcesSilence: true) == .dataPlayedBack)
+    #expect(Speaker.completion(announcesSilence: false) == .dataConsumed)
 }

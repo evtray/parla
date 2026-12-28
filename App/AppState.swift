@@ -134,7 +134,14 @@ final class AppState {
     /// La libreta: escribir en español y que Claude marque los errores.
     @ObservationIgnored private(set) var libreta: Libreta!
 
-    init() {
+    init(selectionReader: SelectionReader = .live,
+         lookupKey: @escaping () -> String? = { KeychainStore.shared.apiKey },
+         study: StudyStore = StudyStore(modelContainer: Persistence.container),
+         makeSelectionExplainer: ((_ apiKey: String) -> any SelectionExplainer)? = nil) {
+        self.selectionReader = selectionReader
+        self.lookupKey = lookupKey
+        self.study = study
+        self.makeSelectionExplainer = makeSelectionExplainer
         windows = WindowCoordinator(
             studioContent: { [unowned self] router in
                 AnyView(StudioView(state: self, router: router)
@@ -197,15 +204,15 @@ final class AppState {
     /// La nueva entra arriba, pegada al texto en vivo, para no tener que buscar
     /// con la vista dónde apareció.
     ///
-    /// Las capturas tienen su propio tope, más alto: las anteriores van
-    /// plegadas en una línea y el panel sirve para volver a ellas.
+    /// Las capturas y las consultas tienen su propio tope, más alto: las
+    /// anteriores van plegadas en una línea y el panel sirve para volver a ellas.
     static func mostRecent(_ cards: [CardPresentation],
                            limit: Int = 3,
-                           captureLimit: Int = 10) -> [CardPresentation] {
+                           foldingLimit: Int = 10) -> [CardPresentation] {
         let sorted = cards.sorted { $0.date > $1.date }
-        let voice = sorted.filter { $0.capture == nil }.prefix(limit)
-        let captures = sorted.filter { $0.capture != nil }.prefix(captureLimit)
-        return (voice + captures).sorted { $0.date > $1.date }
+        let voice = sorted.filter { !$0.folds }.prefix(limit)
+        let folding = sorted.filter(\.folds).prefix(foldingLimit)
+        return (voice + folding).sorted { $0.date > $1.date }
     }
 
     /// No opcional a propósito: un store ausente perdía tarjetas en silencio.
@@ -345,6 +352,7 @@ final class AppState {
         panel?.orderOut(nil)
         panel = nil
         blockedMode = nil
+        lookupNotice = nil
     }
 
     private func upsert(_ utterance: Utterance, _ state: CardState) {
@@ -444,6 +452,11 @@ final class AppState {
         if presentation.capture != nil {
             guard let apiKey = KeychainStore.shared.apiKey else { return }
             sendCapture(presentation, apiKey: apiKey)
+            return
+        }
+        if presentation.lookup != nil {
+            guard let apiKey = lookupKey() else { return }
+            sendLookup(presentation, apiKey: apiKey)
             return
         }
         guard let apiKey = KeychainStore.shared.apiKey,
@@ -587,6 +600,203 @@ final class AppState {
         subtitleOverlay = overlay
     }
 
+    // MARK: - Consultar lo seleccionado
+
+    @ObservationIgnored private let selectionReader: SelectionReader
+    @ObservationIgnored private let lookupKey: () -> String?
+    /// «Para estudiar»: lo que se guarda de las consultas.
+    @ObservationIgnored let study: StudyStore
+    /// `nil`: Claude, con el modelo elegido en Ajustes.
+    @ObservationIgnored private let makeSelectionExplainer: ((String) -> any SelectionExplainer)?
+    /// Una lectura a la vez: dos ⌘C cruzados dejarían el portapapeles cambiado.
+    private var isReadingSelection = false
+    @ObservationIgnored private var lookupSpeaker: Speaker?
+    /// Por qué la última consulta no llegó a ser una tarjeta.
+    private(set) var lookupNotice: LookupNotice?
+
+    /// ⌃⌥E: explica lo seleccionado en la app de delante. La clave se comprueba
+    /// antes de leer nada, como en la captura.
+    func lookUpSelection() {
+        guard !isReadingSelection else { return }
+        guard lookupKey() != nil else {
+            setupError = ExplainerError.missingAPIKey.readableMessage
+            showPanel()
+            return
+        }
+        isReadingSelection = true
+        Task {
+            defer { isReadingSelection = false }
+            switch await selectionReader.read() {
+            case .noPermission: notify(.noPermission)
+            case .nothing: notify(.nothingSelected)
+            case .text(let selected):
+                // Sin el texto: el log del sistema acaba en los sysdiagnose.
+                Log.pipeline.info("""
+                    selección: \(selected.path.rawValue), \(selected.text.count) letras, \
+                    contexto: \(selected.context == nil ? "no" : selected.contextFromScreen ? "pantalla" : "app")
+                    """)
+                lookUp(selected.text, context: selected.context, appName: selected.appName)
+            }
+        }
+    }
+
+    /// Consulta un texto que ya se tiene: lo leído de otra app o una palabra
+    /// pulsada en una tarjeta. No va al historial: solo se queda lo guardado.
+    func lookUp(_ text: String, context: String?, appName: String?) {
+        guard let apiKey = lookupKey() else {
+            setupError = ExplainerError.missingAPIKey.readableMessage
+            showPanel()
+            return
+        }
+        switch LookupGate.check(text) {
+        case .empty: notify(.nothingSelected)
+        case .tooLong: notify(.tooLong)
+        case .spanish: notify(.spanish)
+        case .ok(let selection):
+            lookupNotice = nil
+            clearSolvedErrors()
+            Task {
+                let presentation = await makeLookup(selection, context: context, appName: appName)
+                present(presentation)
+                sendLookup(presentation, apiKey: apiKey)
+            }
+        }
+    }
+
+    /// Un doble clic en un texto de Parla: la consulta sale debajo de él, no en
+    /// la lista del panel, y lo que no se manda también se dice ahí. `nil` si ya
+    /// no hace falta porque se pulsó otra cosa.
+    func lookUpInline(_ text: String, context: String?) async -> InlineLookup.Content? {
+        guard let apiKey = lookupKey() else {
+            return .notice(ExplainerError.missingAPIKey.readableMessage)
+        }
+        switch LookupGate.check(text) {
+        case .empty: return nil
+        case .tooLong: return .notice("Es mucho texto para una consulta. Haz doble clic en una palabra.")
+        case .spanish: return .notice(LookupNotice.spanish.message)
+        case .ok(let selection):
+            let presentation = await makeLookup(selection, context: context, appName: "Parla")
+            guard !Task.isCancelled else { return nil }
+            clearSolvedErrors()
+            sendLookup(presentation, apiKey: apiKey)
+            return .card(presentation)
+        }
+    }
+
+    private func makeLookup(_ selection: String, context: String?, appName: String?) async -> CardPresentation {
+        // Van con la petición para que Claude diga si ya está guardada.
+        let saved = await study.candidates(for: selection)
+        return CardPresentation(lookup: LookupQuery(
+            selection: selection, context: context, appName: appName, savedSenses: saved))
+    }
+
+    /// Resuelto: hay clave, y un guardado que falló ya se puede repetir.
+    private func clearSolvedErrors() {
+        if [ExplainerError.missingAPIKey.readableMessage, Self.saveFailed].contains(setupError) {
+            setupError = nil
+        }
+    }
+
+    /// Qué ofrece «Guardar» en una consulta: la glosa principal (`nil`) o una
+    /// de sus acepciones.
+    func saveState(for presentation: CardPresentation, meaningIndex: Int?) -> LookupSaveState {
+        if presentation.savedMeanings.contains(meaningIndex) { return .saved }
+        guard meaningIndex == nil, case .readyLookup(let card) = presentation.state,
+              let query = presentation.lookup, Self.savedSense(of: card, in: query) != nil
+        else { return .notSaved }
+        // Sin una oración nueva no hay ejemplo que añadir.
+        return query.context == nil || card.kind == .sentence ? .saved : .alreadySaved
+    }
+
+    static let saveFailed = "No se pudo guardar en Para estudiar. Inténtalo otra vez."
+
+    func save(_ presentation: CardPresentation, meaningIndex: Int?) {
+        guard case .readyLookup(let card) = presentation.state, let query = presentation.lookup,
+              saveState(for: presentation, meaningIndex: meaningIndex) != .saved else { return }
+        let existing = meaningIndex == nil ? Self.savedSense(of: card, in: query) : nil
+        if setupError == Self.saveFailed { setupError = nil }
+        // Antes de escribir: dos pulsaciones seguidas no guardan dos veces.
+        presentation.savedMeanings.insert(meaningIndex)
+        Task {
+            do {
+                if let existing, try await study.addExample(to: existing.id, from: card, query: query) { return }
+                _ = try await study.save(card, query: query, meaningIndex: meaningIndex)
+            } catch {
+                Log.pipeline.error("no se pudo guardar la consulta: \(error.localizedDescription)")
+                presentation.savedMeanings.remove(meaningIndex)
+                setupError = Self.saveFailed
+            }
+        }
+    }
+
+    /// La guardada que Claude reconoció. Con una oración pueden viajar como
+    /// parecidas las palabras que contiene: solo cuenta si es ella misma.
+    private static func savedSense(of card: LookupCard, in query: LookupQuery) -> SavedSense? {
+        guard let sense = card.matchedSense(in: query) else { return nil }
+        guard card.kind == .sentence else { return sense }
+        return StudyText.normal(sense.lemma) == StudyText.normal(card.unit) ? sense : nil
+    }
+
+    /// Una palabra o un trozo pulsado en la tarjeta de una oración, que pasa a
+    /// ser su contexto.
+    func lookUp(_ text: String, inside presentation: CardPresentation) {
+        lookUp(text, context: presentation.lookup?.selection, appName: presentation.lookup?.appName)
+    }
+
+    /// 🔊 de una consulta: la lee con la voz de inglés elegida, sin abrir
+    /// «Escuchar». El modo Voz no la oye.
+    func say(_ text: String) {
+        lookupSpeaker?.stop()
+        let speaker = Speaker(language: "en", voiceID: voiceIDs["en"])
+        lookupSpeaker = speaker
+        microphoneGate.set(closed: true, by: .lookup)
+        speaker.onSilence = { [microphoneGate] in microphoneGate.set(closed: false, by: .lookup) }
+        speaker.say(text)
+        // Si el sintetizador nunca avisa del final, el micrófono no se queda
+        // cerrado para siempre.
+        Task { [weak self, weak speaker] in
+            try? await Task.sleep(for: .seconds(5 + Double(text.count) * 0.15))
+            guard let self, let speaker, self.lookupSpeaker === speaker else { return }
+            speaker.stop()
+        }
+    }
+
+    private func notify(_ notice: LookupNotice) {
+        lookupNotice = notice
+        showPanel()
+    }
+
+    /// ✕ del aviso. Sin nada más que leer, el panel se cierra.
+    func dismissLookupNotice() {
+        lookupNotice = nil
+        hidePanelIfEmpty()
+    }
+
+    private func sendLookup(_ presentation: CardPresentation, apiKey: String) {
+        guard let query = presentation.lookup else { return }
+        presentation.state = .pending
+        let explainer = makeSelectionExplainer?(apiKey) ?? makeExplainer(apiKey: apiKey)
+        Task {
+            do {
+                let card = try await explainer.explainSelection(query)
+                Log.pipeline.info("consulta: \(card.kind.rawValue)")
+                presentation.state = .readyLookup(card)
+            } catch let error as ExplainerError {
+                Log.pipeline.error("consulta fallida: \(error.readableMessage)")
+                presentation.state = .failed(error)
+            } catch {
+                presentation.state = .failed(.network(error.localizedDescription))
+            }
+        }
+    }
+
+    func openAccessibilitySettings() {
+        guard let url = URL(string:
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     // MARK: - Captura de pantalla
 
     /// La clave se comprueba antes de abrir la cruz: seleccionar una región
@@ -637,7 +847,7 @@ final class AppState {
 
             let presentation = CardPresentation(capture: Capture(
                 imageData: prepared.data, mediaType: prepared.mediaType, capturedAt: Date()))
-            present(capture: presentation)
+            present(presentation)
             sendCapture(presentation, apiKey: apiKey)
         }
     }
@@ -654,9 +864,10 @@ final class AppState {
         return try await capturer.captureRegion()
     }
 
-    /// Pone una captura nueva en el panel: llega abierta y pliega las demás.
-    func present(capture presentation: CardPresentation) {
-        for card in cards where card.capture != nil { card.isExpanded = false }
+    /// Pone una captura o una consulta nueva en el panel: llega abierta y
+    /// pliega las demás.
+    func present(_ presentation: CardPresentation) {
+        for card in cards where card.folds { card.isExpanded = false }
         presentation.isExpanded = true
         cards.append(presentation)
         trimCards()
@@ -667,6 +878,10 @@ final class AppState {
     /// el panel se cierra, como al descartar la cola.
     func dismissCard(_ presentation: CardPresentation) {
         cards.removeAll { $0.id == presentation.id }
+        hidePanelIfEmpty()
+    }
+
+    private func hidePanelIfEmpty() {
         if !isListening, cards.isEmpty, pending.isEmpty { hidePanel() }
     }
 

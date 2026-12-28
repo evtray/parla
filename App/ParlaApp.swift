@@ -24,6 +24,9 @@ struct ParlaApp: App {
         KeyboardShortcuts.onKeyUp(for: .readLiveNow) {
             Task { @MainActor in state.readLiveNow() }
         }
+        KeyboardShortcuts.onKeyUp(for: .lookUpSelection) {
+            Task { @MainActor in state.lookUpSelection() }
+        }
         KeyboardShortcuts.onKeyUp(for: .toggleLibreta) {
             Task { @MainActor in state.libreta.toggle() }
         }

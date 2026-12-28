@@ -177,6 +177,18 @@ extension ClaudeExplainer: CaptureExplainer {
     }
 }
 
+// MARK: - Consultar lo seleccionado
+
+extension ClaudeExplainer: SelectionExplainer {
+    public func explainSelection(_ query: LookupQuery) async throws -> LookupCard {
+        let json = try await streamJSON(builder.makeLookupRequest(for: query, apiKey: apiKey))
+        guard let data = json.data(using: .utf8),
+              let card = try? JSONDecoder().decode(LookupCard.self, from: data)
+        else { throw ExplainerError.malformedResponse }
+        return card
+    }
+}
+
 // MARK: - Lectura en vivo
 
 extension ClaudeExplainer: LiveReadingTranslator {

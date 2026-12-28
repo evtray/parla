@@ -31,6 +31,7 @@ enum Persistence {
         throws -> ModelContainer {
         try ModelContainer(for: StoredCard.self, Notebook.self, NotebookLine.self, StoredExpression.self,
                            NoteRecord.self, ErrorRecord.self, DictionaryWord.self,
+                           StudyItem.self, StudyExample.self,
                            configurations: configuration)
     }
 }

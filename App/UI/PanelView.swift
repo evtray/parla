@@ -21,7 +21,7 @@ struct PanelView: View {
     }
 
     private var scroll: some View {
-        ScrollView {
+        RevealingScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if let progress = state.downloadProgress {
                     ProgressView("Descargando modelo de español…", value: progress)
@@ -45,6 +45,21 @@ struct PanelView: View {
                     Banner(tone: .danger) { Text(error) }
                 }
 
+                if let notice = state.lookupNotice {
+                    Banner {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(notice.message)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if notice == .noPermission {
+                                Button("Abrir Ajustes del Sistema") { state.openAccessibilitySettings() }
+                                    .buttonStyle(.outline)
+                            }
+                        }
+                    } trailing: {
+                        IconButton("xmark", help: "Quitar", size: 24) { state.dismissLookupNotice() }
+                    }
+                }
+
                 if let warning = state.silentInputWarning {
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
                         .font(.callout)
@@ -53,7 +68,11 @@ struct PanelView: View {
                 }
 
                 if let error = state.setupError {
-                    Banner(tone: .danger) { Text(error) }
+                    Banner(tone: .danger) {
+                        Text(error).fixedSize(horizontal: false, vertical: true)
+                    } trailing: {
+                        IconButton("xmark", help: "Quitar", size: 24) { state.dismiss(.setup(error)) }
+                    }
                 }
 
                 if showsQueue {
@@ -72,10 +91,19 @@ struct PanelView: View {
                 ForEach(state.visibleCards) { card in
                     if card.capture != nil {
                         CaptureCardView(presentation: card,
+                                        lookup: InlineLookup(state: state),
                                         onRetry: { state.retry(card) },
                                         onReclassify: { state.reclassify(card, as: $0) },
                                         onHear: { state.hear($0) },
                                         onDismiss: { state.dismissCard(card) })
+                    } else if card.lookup != nil {
+                        LookupCardView(presentation: card,
+                                       saveState: { state.saveState(for: card, meaningIndex: $0) },
+                                       onSave: { state.save(card, meaningIndex: $0) },
+                                       onLookUp: { state.lookUp($0, inside: card) },
+                                       onHear: { state.say($0) },
+                                       onRetry: { state.retry(card) },
+                                       onDismiss: { state.dismissCard(card) })
                     } else {
                         CardView(presentation: card) { state.retry(card) }
                     }

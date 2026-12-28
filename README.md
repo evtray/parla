@@ -31,6 +31,7 @@ tiempo verbal, orden de palabras.
 | Traducción y explicación | API de Anthropic, con el modelo que elijas (Opus 5.5 por defecto) |
 | Lectura de capturas | API de Anthropic: la imagen de la región que seleccionas |
 | Subtítulos del sistema | **En tu Mac.** `SpeechAnalyzer` en inglés, la traducción de Apple y una voz de Apple, sin conexión |
+| Consulta de lo seleccionado | API de Anthropic, al pulsar ⌃⌥E, una palabra de la tarjeta o doble clic en el inglés de Parla: el texto, su oración y las acepciones parecidas que ya guardaste |
 | Revisión de la libreta | API de Anthropic, solo al pulsar «Revisar», el texto y su contexto, con los datos sensibles tapados |
 | Historial | SQLite local vía SwiftData |
 
@@ -47,6 +48,12 @@ sin revisión previa), y antes tapa en tu Mac correos, enlaces, teléfonos, núm
 largos y cadenas con forma de clave. El texto completo de cada nota se borra a
 los 30 días; se quedan, sin límite, la frase donde estaba cada error, el error,
 su corrección y su tema.
+
+**De una consulta (⌃⌥E) sale lo que seleccionas y la oración donde está.** Si la
+app no da la oración, Parla la busca leyendo un recuadro de la pantalla alrededor
+del puntero: esa imagen se lee en tu Mac y no sale de él. Viaja solo la oración; si
+el texto no tiene puntos, como en un terminal, hasta 300 letras de alrededor. No
+consultes al lado de una contraseña o una clave a la vista.
 
 ## Requisitos
 
@@ -67,7 +74,7 @@ su corrección y su tema.
 
 **Estudio** (desde el menú emergente) reúne el historial, los cuadernos y los
 ajustes. En el menú lateral están los filtros del historial (Todo, Voz,
-Capturas, Subtítulos y Favoritas) y, debajo, tus cuadernos: los creas con el
+Capturas, Subtítulos y Favoritas) y, debajo, Para estudiar y tus cuadernos: los creas con el
 botón +, y con clic derecho los editas (Editar…) o los borras (Borrar…). Ajustes
 queda abajo del todo. A la derecha ves la lista y, al elegir una frase, su
 detalle: buscas, marcas frases con la estrella, las escuchas, copias el inglés o
@@ -134,6 +141,46 @@ hoc es una app nueva para macOS, tras cada `make install` hay que volver a darlo
 La selección es una capa propia, no la de ⌘⇧4: dentro del sandbox,
 `screencapture -i` termina sin mostrar la cruz. La región se captura con
 ScreenCaptureKit.
+
+### Consultar lo seleccionado
+
+Selecciona una palabra, un trozo o una oración en inglés en cualquier app y pulsa
+**⌃⌥E**. En el panel sale una tarjeta que lo explica *en esa oración*, sin
+quitarte de la app donde estás:
+
+- **Una palabra o un bloque** → qué significa ahí. Si seleccionas «get» en
+  «get back to you», explica el bloque entero y te lo dice.
+- **Un verbo conjugado** → su infinitivo, el tiempo con su equivalente en
+  español y sus formas.
+- **Un patrón** (*look forward to + -ing*) → la fórmula y por qué va así.
+- **Una oración** → su traducción y qué hace cada parte. Pulsa una palabra o una
+  parte para consultarla.
+
+En los textos de Parla no hace falta el atajo. En el inglés de una captura
+(Bloques o Intercalado) y en el del historial:
+
+- **Doble clic** en una palabra la explica justo debajo de su oración, sin mover
+  lo que estás leyendo ni abrir otra tarjeta. Con doble clic y arrastrando,
+  explica el trozo.
+- **Triple clic** explica la oración entera.
+
+Hay una explicación a la vista cada vez: otro doble clic la cambia y la ✕ la
+quita.
+
+Parla lee la selección de las otras apps con el permiso de **Accesibilidad**, que macOS pide la
+primera vez; si Parla no sale en la lista de Ajustes del Sistema, añádela con
+«+». En las apps que no dan su texto así, copia la selección un instante y deja
+tu portapapeles como estaba. Si no consigue ver la oración, enseña los
+significados más frecuentes para que elijas.
+
+No manda nada si no hay texto seleccionado o si pasa de 600 letras; tampoco si
+está claramente en español (con una o dos palabras sueltas no siempre se
+distingue). Para esos textos está la captura.
+
+**Guardar** lo lleva a **Para estudiar**, en Estudio, con su oración y su
+traducción. Si ya tenías esa acepción, te ofrece añadir la oración como otro
+ejemplo en vez de repetirla. Con clic derecho la escuchas o la borras. Las
+consultas que no guardas no quedan en el historial.
 
 ### Escuchar
 
@@ -279,6 +326,8 @@ Otras variables para probar sin ratón:
   La ruta tiene que estar dentro del contenedor del sandbox
   (`~/Library/Containers/app.schoolaid.Parla/Data/tmp/`). Con `PARLA_OPEN_MENU=1`
   se abre el menú emergente y basta pulsar Captura.
+- `PARLA_LOOKUP_TEXT="went"` consulta ese texto como si estuviera seleccionado,
+  y `PARLA_LOOKUP_CONTEXT="She went home."` le pone su oración. Gasta tokens.
 - `PARLA_PROBE_AUDIO=1` lista los dispositivos de audio con su UID y comprueba
   que se puede escribir la salida del sistema (escribe la que ya está puesta).
 - `PARLA_LISTEN_TEXT="…"` abre la ventana «Escuchar» con ese texto en inglés y

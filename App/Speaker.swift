@@ -59,6 +59,16 @@ final class Speaker {
             }
     }
 
+    /// Se avisa cuando ya no queda nada que sonar: terminó, se calló o falló.
+    var onSilence: (@MainActor () -> Void)?
+
+    /// Cuándo se da un buffer por acabado. Quien espera el silencio (para abrir
+    /// el micrófono) necesita que se haya oído; los subtítulos, seguir cuanto
+    /// antes con la frase siguiente.
+    nonisolated static func completion(announcesSilence: Bool) -> AVAudioPlayerNodeCompletionCallbackType {
+        announcesSilence ? .dataPlayedBack : .dataConsumed
+    }
+
     private let synthesizer = AVSpeechSynthesizer()
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
@@ -107,6 +117,7 @@ final class Speaker {
         engine.stop()
         pendingBuffers = 0
         synthesisDone = false
+        onSilence?()
     }
 
     private func speak(_ text: String) {
@@ -148,11 +159,15 @@ final class Speaker {
                 try engine.start()
             } catch {
                 Log.audio.error("no se pudo reproducir la voz: \(error.localizedDescription)")
+                // Descarta lo que falte: si el motor arrancara con el trozo
+                // siguiente, sonaría con el micrófono ya abierto.
+                stop()
                 return
             }
         }
         pendingBuffers += 1
-        player.scheduleBuffer(buffer) { @Sendable [weak self] in
+        player.scheduleBuffer(buffer, completionCallbackType: Self.completion(
+            announcesSilence: onSilence != nil)) { @Sendable [weak self] _ in
             Task { @MainActor in self?.played(generation: generation) }
         }
         if !player.isPlaying { player.play() }
@@ -167,6 +182,6 @@ final class Speaker {
     private func finishIfDone() {
         guard synthesisDone, pendingBuffers == 0 else { return }
         synthesisDone = false
-        if let next = queue.finished() { speak(next) }
+        if let next = queue.finished() { speak(next) } else { onSilence?() }
     }
 }

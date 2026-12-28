@@ -1,17 +1,22 @@
 import Synchronization
 
-/// Si el audio del micrófono llega al transcriptor. La cierra la ventana de
-/// escucha mientras suena: por altavoces, el micro oiría la voz en inglés, y el
+/// Si el audio del micrófono llega al transcriptor. La cierran la ventana de
+/// escucha y el 🔊 de una consulta mientras suenan: por altavoces, el micro oiría la voz en inglés, y el
 /// transcriptor de español la convertiría en frases sin sentido.
 ///
 /// Se lee desde el hilo de audio en cada buffer: un `Mutex`, nunca el actor
 /// principal.
 final class MicrophoneGate: Sendable {
-    private let closed = Mutex(false)
+    /// Quién la tiene cerrada: que termine uno no la abre mientras suene otro.
+    enum Owner: Sendable { case listeningWindow, lookup }
 
-    var isClosed: Bool { closed.withLock { $0 } }
+    private let owners = Mutex<Set<Owner>>([])
 
-    func set(closed isClosed: Bool) {
-        closed.withLock { $0 = isClosed }
+    var isClosed: Bool { owners.withLock { !$0.isEmpty } }
+
+    func set(closed isClosed: Bool, by owner: Owner = .listeningWindow) {
+        owners.withLock {
+            if isClosed { $0.insert(owner) } else { $0.remove(owner) }
+        }
     }
 }

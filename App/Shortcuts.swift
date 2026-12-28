@@ -12,6 +12,9 @@ extension KeyboardShortcuts.Name {
                                         initial: .init(.l, modifiers: [.control, .option]))
     static let readLiveNow = Self("readLiveNow",
                                   initial: .init(.r, modifiers: [.control, .option]))
+    /// E de «explicar»: explica lo seleccionado en la app de delante.
+    static let lookUpSelection = Self("lookUpSelection",
+                                      initial: .init(.e, modifiers: [.control, .option]))
     /// El de Tilde, para no cambiarle la costumbre a Edwin.
     static let toggleLibreta = Self("toggleLibreta",
                                     initial: .init(.t, modifiers: [.control, .option, .command]))

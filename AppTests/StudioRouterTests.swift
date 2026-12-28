@@ -84,3 +84,15 @@ import Foundation
 @Test @MainActor func abrirAjustesDesdeLaLibretaSaleDeElla() {
     let r = StudioRouter(); r.open(.libreta); r.open(.settings); #expect(r.destination == .settings)
 }
+
+@Test func laSeccionParaEstudiarVaEntreHistorialYCuadernos() {
+    #expect(StudioSection.allCases.prefix(3) == [.history, .study, .notebooks])
+    #expect(StudioSection.study.title == "Para estudiar")
+    #expect(StudioSection.study.symbol == "bookmark")
+}
+
+@Test @MainActor func abrirParaEstudiarLaElige() {
+    let r = StudioRouter(); r.selectedCard = UUID(); r.open(.study)
+    #expect(r.destination == .study)
+    #expect(r.selectedCard == nil)
+}
