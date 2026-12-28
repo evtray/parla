@@ -77,8 +77,10 @@ actor StudyStore {
             && StudyText.normal(a.meaning) == StudyText.normal(b.meaning)
     }
 
+    // MARK: - También para el repaso
+
     /// Lo que no se pudo guardar no se queda a medias en el contexto.
-    private func commit() throws {
+    func commit() throws {
         do {
             try modelContext.save()
         } catch {
@@ -87,12 +89,12 @@ actor StudyStore {
         }
     }
 
-    private func allItems() -> [StudyItem] {
+    func allItems() -> [StudyItem] {
         (try? modelContext.fetch(FetchDescriptor<StudyItem>(
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)]))) ?? []
     }
 
-    private func item(_ id: UUID) -> StudyItem? {
+    func item(_ id: UUID) -> StudyItem? {
         try? modelContext.fetch(FetchDescriptor<StudyItem>(predicate: #Predicate { $0.id == id })).first
     }
 }

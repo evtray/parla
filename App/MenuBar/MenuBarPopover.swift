@@ -87,6 +87,15 @@ struct MenuBarPopover: View {
                 .frame(maxWidth: .infinity)
             }
 
+            if state.review.remaining > 0 {
+                Button(ReviewText.menu(remaining: state.review.remaining)) {
+                    dismiss()
+                    state.startReview()
+                }
+                .buttonStyle(.outline)
+                .frame(maxWidth: .infinity)
+            }
+
             if let card = last.first {
                 Divider()
                 LastPhraseView(card: card) { show(card) }
@@ -104,6 +113,7 @@ struct MenuBarPopover: View {
         .padding(12)
         .frame(width: 300)
         .task { await state.setup.refresh() }
+        .task { await state.review.refresh() }
         .background {
             Button("Ajustes") { open(.settings) }
                 .keyboardShortcut(",", modifiers: .command)

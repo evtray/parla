@@ -75,6 +75,12 @@ struct PanelView: View {
                     }
                 }
 
+                if state.review.isVisible {
+                    ReviewCardView(session: state.review,
+                                   onHear: { state.say($0) },
+                                   onDismiss: { state.dismissReview() })
+                }
+
                 if showsQueue {
                     QueueView(utterances: state.pendingPreview,
                               total: state.pending.count,

@@ -8,11 +8,15 @@ enum StudyRowText {
     /// sin ejemplo, la unidad sola.
     static func highlighted(_ item: StudyItem) -> AttributedString {
         guard let sentence = item.sortedExamples.first?.sentence else { return AttributedString(item.unit) }
+        return marked(item.unit, in: sentence, font: .callout.weight(.semibold))
+    }
+
+    static func marked(_ unit: String, in sentence: String, font: Font) -> AttributedString {
         var text = AttributedString(sentence)
-        if let range = ExpressionHighlight.ranges(of: [item.unit], in: sentence).first,
+        if let range = ExpressionHighlight.ranges(of: [unit], in: sentence).first,
            let attributed = Range(range, in: text) {
             text[attributed].underlineStyle = .single
-            text[attributed].font = .callout.weight(.semibold)
+            text[attributed].font = font
         }
         return text
     }

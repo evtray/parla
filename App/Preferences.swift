@@ -30,6 +30,7 @@ struct Preferences: @unchecked Sendable {
         static let listeningSpeed = "listeningSpeed"
         static let libretaInformal = "libretaInformal"
         static let libretaModel = "libretaModel"
+        static let reviewDismissedAt = "reviewDismissedAt"
     }
 
     var translationMode: TranslationMode {
@@ -165,5 +166,11 @@ struct Preferences: @unchecked Sendable {
                 .flatMap(ClaudeModel.init(rawValue:)) ?? .opus55
         }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Key.libretaModel) }
+    }
+
+    /// Cuándo se quitó del panel el repaso del día: ese día no vuelve a salir solo.
+    var reviewDismissedAt: Date? {
+        get { defaults.object(forKey: Key.reviewDismissedAt) as? Date }
+        nonmutating set { defaults.set(newValue, forKey: Key.reviewDismissedAt) }
     }
 }
