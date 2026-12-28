@@ -182,6 +182,23 @@ traducción. Si ya tenías esa acepción, te ofrece añadir la oración como otr
 ejemplo en vez de repetirla. Con clic derecho la escuchas o la borras. Las
 consultas que no guardas no quedan en el historial.
 
+#### Repasar lo guardado
+
+Desde el día siguiente, lo que guardaste vuelve en el panel: una línea, **🔁
+Repaso**, encima de lo que hayas pedido. Al pulsarla sale la oración con la
+palabra marcada. Intenta recordar qué significa, pulsa **Ver respuesta** y di
+cómo fue:
+
+- **La sabía**: vuelve a los 3 días, y luego a los 7, 16, 35, 75 y 150.
+- **Me costó**: vuelve antes de lo que le tocaría.
+- **No me acordé**: sale otra vez en el mismo repaso, hasta que la recuerdes, y
+  el plazo baja a la mitad.
+
+Cada día entran como mucho 6 nuevas y 30 en total. Si dejas de repasar unos
+días no se acumula todo de golpe: primero vuelve lo atrasado, y las nuevas
+esperan. La ✕ lo deja por hoy; el menú de la barra lo sigue ofreciendo en
+**Repasar lo guardado**. No usa internet ni gasta tokens.
+
 ### Escuchar
 
 🔊 en la tarjeta de una captura abre la ventana **Escuchar** con su inglés y

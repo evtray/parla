@@ -134,13 +134,18 @@ final class AppState {
     /// La libreta: escribir en español y que Claude marque los errores.
     @ObservationIgnored private(set) var libreta: Libreta!
 
+    /// El repaso diario de «Para estudiar», que sale en el panel.
+    let review: ReviewSession
+
     init(selectionReader: SelectionReader = .live,
          lookupKey: @escaping () -> String? = { KeychainStore.shared.apiKey },
          study: StudyStore = StudyStore(modelContainer: Persistence.container),
-         makeSelectionExplainer: ((_ apiKey: String) -> any SelectionExplainer)? = nil) {
+         makeSelectionExplainer: ((_ apiKey: String) -> any SelectionExplainer)? = nil,
+         review: ReviewSession? = nil) {
         self.selectionReader = selectionReader
         self.lookupKey = lookupKey
         self.study = study
+        self.review = review ?? ReviewSession(store: study)
         self.makeSelectionExplainer = makeSelectionExplainer
         windows = WindowCoordinator(
             studioContent: { [unowned self] router in
@@ -353,6 +358,7 @@ final class AppState {
         panel = nil
         blockedMode = nil
         lookupNotice = nil
+        review.fold()
     }
 
     private func upsert(_ utterance: Utterance, _ state: CardState) {
@@ -432,7 +438,7 @@ final class AppState {
         batchError = nil
         // Solo se cierra si no queda nada que leer: descartar la cola no es
         // motivo para llevarse por delante las tarjetas del lote anterior.
-        if !isListening, cards.isEmpty { hidePanel() }
+        hidePanelIfEmpty()
     }
 
     /// Lo que no recibió respuesta vuelve a la cola: el botón de traducir es su
@@ -868,6 +874,7 @@ final class AppState {
     /// pliega las demás.
     func present(_ presentation: CardPresentation) {
         for card in cards where card.folds { card.isExpanded = false }
+        review.fold()
         presentation.isExpanded = true
         cards.append(presentation)
         trimCards()
@@ -882,7 +889,22 @@ final class AppState {
     }
 
     private func hidePanelIfEmpty() {
-        if !isListening, cards.isEmpty, pending.isEmpty { hidePanel() }
+        if !isListening, cards.isEmpty, pending.isEmpty, !review.isOpen { hidePanel() }
+    }
+
+    // MARK: - Repaso
+
+    /// Desde el menú: el panel con la primera pregunta a la vista.
+    func startReview() {
+        review.open()
+        showPanel()
+    }
+
+    /// ✕ del repaso. Si no había nada más que leer, el panel se cierra.
+    func dismissReview() {
+        review.dismissForToday()
+        guard lookupNotice == nil, runtimeNotices.isEmpty, panelIssues.isEmpty, batchSummary.isEmpty else { return }
+        hidePanelIfEmpty()
     }
 
     /// «¿No era eso?»: la misma imagen, con el caso que el usuario eligió.
@@ -1007,7 +1029,12 @@ final class AppState {
         Task { await session.readNow() }
     }
 
+    var isPanelOpen: Bool { panel != nil }
+
     private func showPanel() {
+        // Cada vez, no solo al abrirlo: el panel puede quedarse abierto de un
+        // día para otro.
+        Task { await review.refresh() }
         guard panel == nil else { return }
         let panel = FloatingPanel { PanelView(state: self) }
         panel.orderFrontRegardless()

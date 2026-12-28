@@ -28,6 +28,12 @@ final class StudyItem {
     var createdAt: Date = Date.now
     @Relationship(deleteRule: .cascade, inverse: \StudyExample.item)
     var examples: [StudyExample]? = []
+    /// Los días entre el último repaso y el siguiente; 0 si nunca se repasó.
+    /// Es el de recordar el significado: escribir la palabra llevará el suyo.
+    var recallInterval: Int = 0
+    var recallDueAt: Date?
+    @Relationship(deleteRule: .cascade, inverse: \StudyReview.item)
+    var reviews: [StudyReview]? = []
 
     init(card: LookupCard, meaning: String) {
         self.unit = card.unit
