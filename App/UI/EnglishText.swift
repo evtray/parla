@@ -23,8 +23,9 @@ struct CardText: View {
     }
 }
 
-/// Un texto en inglés que responde al doble clic (la palabra) y al triple (la
-/// oración). Se ve y se copia como un `Text` seleccionable.
+/// Un texto en inglés que responde al doble clic (la palabra), al triple (la
+/// oración) y a arrastrar (las palabras que toca). Se ve y se copia como un
+/// `Text` seleccionable.
 ///
 /// `NSTextView` y no `Text`: SwiftUI no dice qué palabra se pulsó.
 struct EnglishText: View {
@@ -164,32 +165,58 @@ final class LookupTextView: NSTextView {
     /// El panel se arrastra por el fondo, y este texto es transparente.
     override var mouseDownCanMoveWindow: Bool { false }
 
+    /// Mientras dura un arrastre sin doble clic.
+    private var isDragging = false
+
     override func mouseDown(with event: NSEvent) {
         pendingLookUp?.cancel()
         pendingLookUp = nil
-        // Vuelve al soltar el botón, con la selección ya hecha. Con doble clic y
-        // arrastrando, la selección crece por palabras: se consulta el trozo.
+        isDragging = event.clickCount == 1
+        defer { isDragging = false }
+        // Al apretar un momento sobre algo marcado, macOS lo toma para moverlo a
+        // otro sitio: sin nada marcado, siempre selecciona. ⇧ amplía lo que había.
+        if isDragging, !event.modifierFlags.contains(.shift) {
+            setSelectedRange(NSRange(location: selectedRange().location, length: 0))
+        }
+        // Vuelve al soltar el botón, con la selección ya hecha.
         super.mouseDown(with: event)
-        switch event.clickCount {
-        case 2:
+        if event.clickCount == 2 {
             pendingLookUp = Task { [weak self] in
                 try? await Task.sleep(for: Self.tripleClickPause)
                 guard !Task.isCancelled else { return }
                 self?.lookUpSelection()
             }
-        case 3:
+        } else {
+            // Tres clics, o un arrastre; un clic suelto no deja nada marcado.
             lookUpSelection()
-        default:
-            break
         }
     }
 
-    /// Tres clics eligen la oración, no el párrafo.
+    /// Este texto se selecciona; no se lleva a otro sitio.
+    override func dragSelection(with event: NSEvent, offset mouseOffset: NSSize, slideBack: Bool) -> Bool { false }
+
+    /// Tres clics eligen la oración, no el párrafo. Al arrastrar se marcan
+    /// palabras enteras, y se ve lo que se va a consultar.
     override func selectionRange(forProposedRange proposed: NSRange,
                                  granularity: NSSelectionGranularity) -> NSRange {
+        if isDragging, granularity == .selectByCharacter { return words(touchedBy: proposed) }
         guard granularity == .selectByParagraph, let range = Range(proposed, in: string)
         else { return super.selectionRange(forProposedRange: proposed, granularity: granularity) }
         return NSRange(SentenceContext.sentenceRange(in: string, around: range), in: string)
+    }
+
+    private func words(touchedBy proposed: NSRange) -> NSRange {
+        // Una sola letra es la mano que tiembla al pulsar.
+        guard proposed.length > 1 else { return NSRange(location: proposed.location, length: 0) }
+        let words = super.selectionRange(forProposedRange: proposed, granularity: .selectByWord)
+        guard var range = Range(words, in: string) else { return words }
+        while let last = string[range].last, last.isWhitespace {
+            range = range.lowerBound..<string.index(before: range.upperBound)
+        }
+        while let first = string[range].first, first.isWhitespace {
+            range = string.index(after: range.lowerBound)..<range.upperBound
+        }
+        return NSRange(range, in: string)
     }
 
     /// La palabra marcada es la que se explica: al pulsar en otro texto, este se desmarca.

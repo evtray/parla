@@ -294,6 +294,13 @@ muy largo, en español) también se dice ahí, porque en Estudio el panel no se 
 El inglés pasa de `Text` a un `NSTextView` (`EnglishText`), como en «Escuchar»:
 SwiftUI no dice qué palabra se pulsó.
 
+**Arrastrar (2026-12-28).** Edwin quería tres palabras y solo le salían una o la
+oración: el trozo pedía doble clic *sin soltar* y arrastrar, y nadie lo adivina.
+Ahora un arrastre normal marca palabras enteras y consulta al soltar. Una sola
+letra es la mano que tiembla y no cuenta. Al apretar se quita lo marcado: tras
+unos 0,2 s quieto sobre una palabra marcada, macOS la tomaba para moverla en vez
+de seleccionar.
+
 ## 5. Pruebas
 
 - **Core:** sacar la oración que contiene un rango dentro de un texto; sacarla

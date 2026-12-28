@@ -49,14 +49,15 @@ private final class Stage {
     }
 
     /// Pulsa `clicks` veces seguidas en mitad de `word`, por la ventana, como el ratón.
-    func click(_ word: String, times clicks: Int, in index: Int = 0) throws {
+    func click(_ word: String, times clicks: Int, in index: Int = 0,
+               modifiers: NSEvent.ModifierFlags = []) throws {
         let views = textViews
         try #require(views.indices.contains(index))
         let point = try center(of: word, in: views[index])
         for count in 1...clicks {
             // El de soltar va antes a la cola: `mouseDown` no vuelve hasta encontrarlo.
-            NSApp.postEvent(try event(.leftMouseUp, at: point, count), atStart: false)
-            panel.sendEvent(try event(.leftMouseDown, at: point, count))
+            NSApp.postEvent(try event(.leftMouseUp, at: point, count, modifiers), atStart: false)
+            panel.sendEvent(try event(.leftMouseDown, at: point, count, modifiers))
         }
     }
 
@@ -70,19 +71,52 @@ private final class Stage {
         panel.sendEvent(try event(.leftMouseDown, at: start, 2))
     }
 
-    private func center(of word: String, in view: NSTextView) throws -> NSPoint {
+    /// Un arrastre normal: aprieta en la primera parada, pasa por las demás y
+    /// suelta en la última. Cada parada es una letra: `("newer", 2)` es la «w».
+    /// `hold`: cuánto se queda quieto el ratón antes de empezar a moverse.
+    func drag(_ stops: (word: String, letter: Int)..., hold: TimeInterval = 0) throws {
+        let view = try #require(textViews.first)
+        let points = try stops.map { try center(of: $0.word, letter: $0.letter, in: view) }
+        let (start, end) = (try #require(points.first), try #require(points.last))
+        rest = try points.dropFirst().map { try event(.leftMouseDragged, at: $0, 1) }
+            + [try event(.leftMouseUp, at: end, 1)]
+        // `mouseDown` no vuelve hasta que se suelta: lo demás llega por un reloj
+        // que corre mientras tanto.
+        let timer = Timer(timeInterval: hold, repeats: false) { [self] _ in
+            MainActor.assumeIsolated { postRest() }
+        }
+        if hold == 0 { postRest() } else { RunLoop.main.add(timer, forMode: .eventTracking) }
+        panel.sendEvent(try event(.leftMouseDown, at: start, 1))
+    }
+
+    private var rest: [NSEvent] = []
+
+    private func postRest() {
+        rest.forEach { NSApp.postEvent($0, atStart: false) }
+        rest = []
+    }
+
+    /// Lo que se ve marcado.
+    var marked: String {
+        textViews.first.map { ($0.string as NSString).substring(with: $0.selectedRange()) } ?? ""
+    }
+
+    /// Sin `letter`, el centro de la palabra entera.
+    private func center(of word: String, letter: Int? = nil, in view: NSTextView) throws -> NSPoint {
         let layout = try #require(view.layoutManager), container = try #require(view.textContainer)
-        let range = (view.string as NSString).range(of: word)
+        var range = (view.string as NSString).range(of: word)
         try #require(range.location != NSNotFound)
+        if let letter { range = NSRange(location: range.location + letter, length: 1) }
         let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
         let rect = layout.boundingRect(forGlyphRange: glyphs, in: container)
         return view.convert(NSPoint(x: rect.midX + view.textContainerOrigin.x,
                                     y: rect.midY + view.textContainerOrigin.y), to: nil)
     }
 
-    private func event(_ type: NSEvent.EventType, at point: NSPoint, _ clicks: Int) throws -> NSEvent {
+    private func event(_ type: NSEvent.EventType, at point: NSPoint, _ clicks: Int,
+                       _ modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
         try #require(NSEvent.mouseEvent(
-            with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            with: type, location: point, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: clicks,
             pressure: type == .leftMouseDown ? 1 : 0))
     }
@@ -117,6 +151,80 @@ private let paragraph = "The merge pause is still on. Production has sent nothin
     try stage.doubleClickAndDrag(from: "nothing", to: "newer")
     await stage.settle()
     #expect(stage.asked.map(\.text) == ["nothing newer"])
+}
+
+/// Sin doble clic: se arrastra como en cualquier app, y no hay que atinarle al
+/// borde de las palabras.
+@Test @MainActor func arrastrarConsultaLasPalabrasEnteras() async throws {
+    let stage = Stage([paragraph])
+    defer { stage.close() }
+    try stage.drag(("has", 1), ("nothing", 3))
+    #expect(stage.marked == "has sent nothing")
+    #expect(stage.asked.map(\.text) == ["has sent nothing"])
+    #expect(stage.asked.first?.context == "Production has sent nothing newer about it.")
+}
+
+@Test @MainActor func arrastrarHaciaAtrasTambienVale() async throws {
+    let stage = Stage([paragraph])
+    defer { stage.close() }
+    try stage.drag(("nothing", 3), ("has", 1))
+    #expect(stage.marked == "has sent nothing")
+    #expect(stage.asked.map(\.text) == ["has sent nothing"])
+}
+
+/// Lo marcado sigue al ratón: si se pasa y vuelve, solo cuenta donde soltó.
+@Test @MainActor func siElArrastreSePasaPuedeVolver() async throws {
+    let stage = Stage([paragraph])
+    defer { stage.close() }
+    try stage.drag(("sent", 1), ("about", 2), ("nothing", 3))
+    #expect(stage.asked.map(\.text) == ["sent nothing"])
+    try stage.drag(("nothing", 3), ("about", 2), ("sent", 1))
+    #expect(stage.asked.map(\.text) == ["sent nothing", "sent nothing"])
+}
+
+/// La palabra ya marcada es justo desde donde se quiere seguir. Si el ratón se
+/// queda quieto un momento antes de moverse, macOS la tomaría para llevarla a otro sitio.
+@Test(arguments: [0, 0.3]) @MainActor
+func sePuedeArrastrarDesdeLaPalabraMarcada(hold: TimeInterval) async throws {
+    let stage = Stage([paragraph])
+    defer { stage.close() }
+    try stage.click("sent", times: 2)
+    await stage.settle()
+    try stage.drag(("sent", 1), ("newer", 3), hold: hold)
+    #expect(stage.asked.map(\.text) == ["sent", "sent nothing newer"])
+}
+
+/// Soltar en el espacio de después no lo marca, y «isn't» no se parte.
+@Test @MainActor func elArrastreAcabaDondeAcabaLaPalabra() async throws {
+    let stage = Stage(["The migration isn't published yet."])
+    defer { stage.close() }
+    try stage.drag(("migration", 2), ("isn't", 1))
+    #expect(stage.marked == "migration isn't")
+    try stage.drag(("isn't", 1), ("published yet", 9))
+    #expect(stage.marked == "isn't published")
+}
+
+@Test @MainActor func conMayusculasElClicAmpliaLoMarcado() async throws {
+    let stage = Stage([paragraph])
+    defer { stage.close() }
+    try stage.click("has", times: 1)
+    try stage.click("sent", times: 1, modifiers: .shift)
+    #expect(stage.asked.map(\.text) == ["has sent"])
+    // Hacia atrás, lo que ya estaba marcado se queda.
+    try stage.click("nothing", times: 2)
+    await stage.settle()
+    try stage.click("has", times: 1, modifiers: .shift)
+    #expect(stage.asked.map(\.text) == ["has sent", "nothing", "has sent nothing"])
+}
+
+/// La mano se mueve un poco al pulsar: eso no es arrastrar.
+@Test @MainActor func unClicQueTiemblaNoConsultaNada() async throws {
+    let stage = Stage([paragraph])
+    defer { stage.close() }
+    try stage.drag(("nothing", 2), ("nothing", 3))
+    await stage.settle()
+    #expect(stage.asked.isEmpty)
+    #expect(stage.marked.isEmpty)
 }
 
 @Test @MainActor func unSoloClicNoConsultaNada() async throws {

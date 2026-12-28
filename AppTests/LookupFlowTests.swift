@@ -415,7 +415,7 @@ private let sentencePlace = InlineLookup.Place.pair(block: 0, pair: 1)
 
 /// En Estudio el panel no se ve: el motivo sale donde se pulsó.
 @Test(arguments: [("Quedamos mañana a las diez", "español"),
-                  (String(repeating: "word ", count: 200), "doble clic")])
+                  (String(repeating: "word ", count: 200), "Selecciona menos")])
 @MainActor func loQueNoSeMandaLoDiceDebajo(_ text: String, _ reason: String) async {
     let explainer = FakeSelectionExplainer([.success(wentCard)])
     let state = makeState(explainer)
