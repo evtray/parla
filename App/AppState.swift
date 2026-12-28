@@ -669,7 +669,7 @@ final class AppState {
         }
     }
 
-    /// Un doble clic en un texto de Parla: la consulta sale debajo de él, no en
+    /// Lo elegido en un texto de Parla: la consulta sale debajo de él, no en
     /// la lista del panel, y lo que no se manda también se dice ahí. `nil` si ya
     /// no hace falta porque se pulsó otra cosa.
     func lookUpInline(_ text: String, context: String?) async -> InlineLookup.Content? {
@@ -678,7 +678,7 @@ final class AppState {
         }
         switch LookupGate.check(text) {
         case .empty: return nil
-        case .tooLong: return .notice("Es mucho texto para una consulta. Haz doble clic en una palabra.")
+        case .tooLong: return .notice("Es mucho texto para una consulta. Selecciona menos.")
         case .spanish: return .notice(LookupNotice.spanish.message)
         case .ok(let selection):
             let presentation = await makeLookup(selection, context: context, appName: "Parla")

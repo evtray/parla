@@ -31,7 +31,7 @@ tiempo verbal, orden de palabras.
 | Traducción y explicación | API de Anthropic, con el modelo que elijas (Opus 5.5 por defecto) |
 | Lectura de capturas | API de Anthropic: la imagen de la región que seleccionas |
 | Subtítulos del sistema | **En tu Mac.** `SpeechAnalyzer` en inglés, la traducción de Apple y una voz de Apple, sin conexión |
-| Consulta de lo seleccionado | API de Anthropic, al pulsar ⌃⌥E, una palabra de la tarjeta o doble clic en el inglés de Parla: el texto, su oración y las acepciones parecidas que ya guardaste |
+| Consulta de lo seleccionado | API de Anthropic, al pulsar ⌃⌥E, una palabra de la tarjeta o al seleccionar en el inglés de Parla: el texto, su oración y las acepciones parecidas que ya guardaste |
 | Revisión de la libreta | API de Anthropic, solo al pulsar «Revisar», el texto y su contexto, con los datos sensibles tapados |
 | Historial | SQLite local vía SwiftData |
 
@@ -160,11 +160,13 @@ En los textos de Parla no hace falta el atajo. En el inglés de una captura
 (Bloques o Intercalado) y en el del historial:
 
 - **Doble clic** en una palabra la explica justo debajo de su oración, sin mover
-  lo que estás leyendo ni abrir otra tarjeta. Con doble clic y arrastrando,
-  explica el trozo.
+  lo que estás leyendo ni abrir otra tarjeta.
+- **Arrastrar** sobre varias palabras explica ese trozo. Se marcan enteras: no
+  hace falta atinarle al borde. Con un clic al principio y ⇧ clic al final es
+  lo mismo.
 - **Triple clic** explica la oración entera.
 
-Hay una explicación a la vista cada vez: otro doble clic la cambia y la ✕ la
+Hay una explicación a la vista cada vez: elegir otra cosa la cambia y la ✕ la
 quita.
 
 Parla lee la selección de las otras apps con el permiso de **Accesibilidad**, que macOS pide la
